@@ -334,6 +334,45 @@ export class ConversionOptionsFeature {
             if(boxAlpha) boxAlpha.style.display = e.target.checked ? 'flex' : 'none';
             eventBus.emit('OPTION_CHANGED');
         });
+
+        // 🌟 [셀 쉐이딩] 팔레트 매칭 전에 원본 색을 대표색 N개로 단순화하는 단계 - Discord에서
+        // 공유된 "외부 K-Means 양자화 -> 노아도트로 가져와 매칭" 수작업 흐름을 내장 기능으로 재현.
+        const checkCelShading = document.getElementById('celShadingApply');
+        const boxCelShading = document.getElementById('celShadingOptions');
+        checkCelShading?.addEventListener('change', (e) => {
+            state.celShadingApply = e.target.checked;
+            if (boxCelShading) boxCelShading.style.display = e.target.checked ? 'block' : 'none';
+            this.updateUIConflictLocks(); // 켜지면 디더링/패턴 크기 등을 잠가서 설정 충돌을 막음
+            eventBus.emit('OPTION_CHANGED');
+        });
+
+        const celShadingAlgoSelect = document.getElementById('celShadingAlgorithmSelect');
+        celShadingAlgoSelect?.addEventListener('change', (e) => {
+            state.celShadingAlgorithmSelect = e.target.value;
+            eventBus.emit('OPTION_CHANGED');
+        });
+        this.syncInput('celShadingLevelsSlider', 'value', 'celShadingLevelsVal');
+
+        const celShadingColorSpaceSelect = document.getElementById('celShadingColorSpaceSelect');
+        celShadingColorSpaceSelect?.addEventListener('change', (e) => {
+            state.celShadingColorSpaceSelect = e.target.value;
+            eventBus.emit('OPTION_CHANGED');
+        });
+
+        const checkCelShadingOutline = document.getElementById('celShadingOutline');
+        const boxCelShadingOutline = document.getElementById('celShadingOutlineOptions');
+        checkCelShadingOutline?.addEventListener('change', (e) => {
+            state.celShadingOutline = e.target.checked;
+            if (boxCelShadingOutline) boxCelShadingOutline.style.display = e.target.checked ? 'block' : 'none';
+            eventBus.emit('OPTION_CHANGED');
+        });
+        this.syncInput('celShadingOutlineThresholdSlider', 'value', 'celShadingOutlineThresholdVal');
+
+        const celShadingOutlineColorSelect = document.getElementById('celShadingOutlineColorSelect');
+        celShadingOutlineColorSelect?.addEventListener('input', (e) => {
+            state.celShadingOutlineColorSelect = e.target.value;
+            eventBus.emit('OPTION_CHANGED');
+        });
         
         const basicTypeSelect = document.getElementById('basicDitherType');
         const bayerSizeGroup = document.getElementById('bayerSizeGroup');

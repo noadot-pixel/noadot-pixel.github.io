@@ -278,6 +278,18 @@ export class WorkerBridge {
                 useOrganicNoise: state.useOrganicNoise ?? false, //노이징 파트
                 organicNoiseStrength: state.organicNoiseStrength ?? 50,
 
+                // 🌟 [셀 쉐이딩] 팔레트 매칭 전에 원본 색 자체를 대표색 N개로 단순화하는 단계
+                celShading: {
+                    apply: state.celShadingApply ?? false,
+                    algorithm: state.celShadingAlgorithmSelect || 'kmeans',
+                    levels: state.celShadingLevelsSlider ?? 8,
+                    colorSpace: state.celShadingColorSpaceSelect || 'oklab',
+                    outline: state.celShadingOutline ?? false,
+                    outlineThreshold: state.celShadingOutlineThresholdSlider ?? 50,
+                    outlineColor: state.celShadingOutlineColorSelect || '#000000',
+                    seed: state.celShadingRandomSeed ?? 0
+                },
+
                 // 기타 시스템 설정 + 팔레트 관련 필드 (레이어 합성 스냅 단계와 반드시 같은 구성이어야 해서 공용 함수로 뽑음)
                 scaleWidth: state.resizeWidth,
                 scaleHeight: state.resizeHeight,

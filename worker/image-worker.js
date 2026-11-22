@@ -1,6 +1,6 @@
 import { smartResize } from './smart-resizer.js';
 import { PostProcessor } from './post-processing.js';
-import { preprocessImageData, matchColorAndDither, extractOutlineLayer } from './quantization.js';
+import { preprocessImageData, matchColorAndDither, extractOutlineLayer, applyCelShading } from './quantization.js';
 import { extractExactKMeansPalette } from './analysis.js';
 import { buildActivePalette } from './palette-utils.js';
 
@@ -116,6 +116,12 @@ function runConversionPipeline(original, options) {
     }
 
     currentImage = preprocessImageData(currentImage, options);
+
+    // 🌟 [셀 쉐이딩] 팔레트 매칭 전에 원본 색 자체를 대표색 N개로 미리 단순화 - 활성화 시
+    // matchColorAndDither가 이미 평평해진 면을 매칭하므로 디더링이 사실상 불필요해진다.
+    if (options.celShading && options.celShading.apply) {
+        currentImage = applyCelShading(currentImage, options.celShading);
+    }
 
     const activePalette = buildActivePalette(options);
     // 🌟 주석 처리되어 있던 대망의 디더링 매칭 코어 부활!

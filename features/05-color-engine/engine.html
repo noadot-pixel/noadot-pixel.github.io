@@ -100,6 +100,57 @@
     </details>
 
     <details class="category-details">
+        <summary><span data-i18n="category_cel_shading">🎭 셀 쉐이딩 (색상 단순화)</span></summary>
+        <div class="details-content">
+
+            <div class="control-group">
+                <label class="engine-checkbox-row">
+                    <input type="checkbox" id="celShadingApply">
+                    <span class="engine-checkbox-text">
+                        <b data-i18n="label_cel_shading">셀 쉐이딩 적용</b>
+                        <span class="engine-desc-inline" data-i18n="desc_cel_shading_inline">(원본 색을 먼저 단순화)</span>
+                    </span>
+                </label>
+                <div id="celShadingOptions" class="engine-post-controls" style="display: none;">
+                    <label class="engine-label-sm" data-i18n="label_cel_shading_algo">알고리즘</label>
+                    <select id="celShadingAlgorithmSelect" class="ui-select" style="margin-bottom: 8px;">
+                        <option value="kmeans" selected data-i18n="opt_cel_kmeans">K-Means (색 분포 기반 군집)</option>
+                        <option value="uniform" data-i18n="opt_cel_uniform">균등 단계 (클래식 포스터화)</option>
+                    </select>
+
+                    <label class="engine-label-sm"><span data-i18n="label_cel_shading_levels">대표색 수:</span> <span id="celShadingLevelsVal">8</span></label>
+                    <input type="range" id="celShadingLevelsSlider" min="2" max="64" value="8" class="engine-slider-full" style="margin-bottom: 8px;">
+
+                    <label class="engine-label-sm" data-i18n="label_cel_shading_colorspace">색 공간 (K-Means 전용)</label>
+                    <select id="celShadingColorSpaceSelect" class="ui-select">
+                        <option value="oklab" selected data-i18n="opt_cel_oklab">Oklab (자연스러운 군집)</option>
+                        <option value="rgb" data-i18n="opt_cel_rgb">RGB (단순 군집)</option>
+                    </select>
+                    <small class="engine-desc-sm" data-i18n="desc_cel_shading_detail">색상 매칭 전에 원본 이미지 자체의 색을 먼저 대표색 N개로 단순화합니다. 복잡한 그라데이션을 평평한 면으로 뭉개서, 팔레트에 매칭할 때 디더링 없이도 깔끔한 결과를 만들 수 있습니다.</small>
+
+                    <hr class="engine-divider-dashed">
+
+                    <label class="engine-checkbox-row">
+                        <input type="checkbox" id="celShadingOutline">
+                        <span class="engine-checkbox-text">
+                            <b data-i18n="label_cel_shading_outline">외곽선 추가</b>
+                        </span>
+                    </label>
+                    <div id="celShadingOutlineOptions" class="engine-post-controls" style="display: none;">
+                        <label class="engine-label-sm"><span data-i18n="label_cel_shading_outline_threshold">민감도:</span> <span id="celShadingOutlineThresholdVal">50</span></label>
+                        <input type="range" id="celShadingOutlineThresholdSlider" min="1" max="100" value="50" class="engine-slider-full" style="margin-bottom: 8px;">
+
+                        <label class="engine-label-sm" data-i18n="label_cel_shading_outline_color">선 색상</label>
+                        <input type="color" id="celShadingOutlineColorSelect" value="#000000" class="engine-color-input">
+                        <small class="engine-desc-sm" data-i18n="desc_cel_shading_outline_detail">서로 다른 대표색 경계에 선을 그려 만화(셀 애니메이션) 느낌을 더합니다.</small>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </details>
+
+    <details class="category-details">
         <summary><span data-i18n="category_dither">🏁 디더링 및 텍스처 패턴</span></summary>
         <div class="details-content">
             

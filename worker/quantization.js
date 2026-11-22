@@ -80,6 +80,191 @@ export function extractOutlineLayer(source, params, targetW, targetH) {
     return new ImageData(outData, targetW, targetH);
 }
 
+// 🌟 [셀 쉐이딩] 결정론적(매 변환마다 같은 결과) 초기점 선택을 위한 초간단 시드 PRNG(mulberry32).
+// Math.random()을 그대로 쓰면 슬라이더를 살짝만 건드려도 매번 클러스터 배치가 들썩여서
+// 미리보기가 불안정해 보인다 - seed(celShadingRandomSeed)가 같으면 항상 같은 군집이 나오게 한다.
+function makeSeededRng(seed) {
+    let s = (seed >>> 0) || 1;
+    return function () {
+        s |= 0; s = (s + 0x6D2B79F5) | 0;
+        let t = Math.imul(s ^ (s >>> 15), 1 | s);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+// 채널별로 N단계(levels)에 균등하게 스냅하는 고전적 "포스터화". K-Means보다 훨씬 가볍고,
+// 색상 분포와 무관하게 기계적으로 단순화된다 - 사진보다는 원래 색이 단순한 일러스트/아이콘에 적합.
+function posterizeUniform(srcData, outData, levels) {
+    const n = Math.max(2, Math.min(64, Math.round(levels) || 8));
+    const step = 255 / (n - 1);
+    for (let i = 0; i < srcData.length; i += 4) {
+        if (srcData[i + 3] === 0) {
+            outData[i] = 0; outData[i + 1] = 0; outData[i + 2] = 0; outData[i + 3] = 0;
+            continue;
+        }
+        outData[i] = Math.round(Math.round(srcData[i] / step) * step);
+        outData[i + 1] = Math.round(Math.round(srcData[i + 1] / step) * step);
+        outData[i + 2] = Math.round(Math.round(srcData[i + 2] / step) * step);
+        outData[i + 3] = srcData[i + 3];
+    }
+}
+
+// K-Means로 이미지 자체의 색 분포에서 대표색 N개를 뽑고, 모든 픽셀을 그 대표색으로 되칠한다.
+// (worker/analysis.js의 extractExactKMeansPalette와 달리 "팔레트 추천"이 아니라 "이미지를 실제로
+// 그 색으로 다시 그리는" 용도라 군집 배정(assignments)을 유지했다가 전체 픽셀에 되돌려 써야 한다.)
+function posterizeKMeans(srcData, outData, width, height, levels, useOklab, seed) {
+    const indices = []; // 불투명 픽셀의 바이트 오프셋
+    const points = [];  // 군집화에 쓸 좌표(oklab 또는 rgb)
+
+    for (let i = 0; i < srcData.length; i += 4) {
+        if (srcData[i + 3] === 0) continue;
+        const r = srcData[i], g = srcData[i + 1], b = srcData[i + 2];
+        indices.push(i);
+        points.push(useOklab ? ColorConverter.rgbToOklab([r, g, b]) : [r, g, b]);
+    }
+
+    // 투명 바탕으로 시작 - 코드베이스 공통 투명 규약(alpha=0 & rgb=0)
+    outData.fill(0);
+
+    if (points.length === 0) return;
+
+    const k = Math.max(1, Math.min(Math.round(levels) || 8, points.length));
+    const rand = makeSeededRng(seed);
+    const distSq = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+
+    // K-Means++ 초기화: 서로 멀리 떨어진 색일수록 다음 중심으로 뽑힐 확률이 높아진다
+    const centroids = [points[Math.floor(rand() * points.length)]];
+    const minDistSq = new Float32Array(points.length);
+    for (let j = 0; j < points.length; j++) minDistSq[j] = distSq(points[j], centroids[0]);
+
+    for (let c = 1; c < k; c++) {
+        let sum = 0;
+        for (let j = 0; j < points.length; j++) sum += minDistSq[j];
+        const target = rand() * sum;
+        let cumulative = 0;
+        let chosen = points[points.length - 1];
+        for (let j = 0; j < points.length; j++) {
+            cumulative += minDistSq[j];
+            if (cumulative >= target) { chosen = points[j]; break; }
+        }
+        centroids.push(chosen);
+        for (let j = 0; j < points.length; j++) {
+            const d = distSq(points[j], chosen);
+            if (d < minDistSq[j]) minDistSq[j] = d;
+        }
+    }
+
+    // Lloyd 반복(최대 12회) - 07-kmeans 팔레트 추출과 동일한 수렴 기준(더 이상 배정이 안 바뀌면 조기 종료)
+    const assignments = new Int32Array(points.length);
+    for (let iter = 0; iter < 12; iter++) {
+        let changed = false;
+        const sums = Array.from({ length: k }, () => [0, 0, 0]);
+        const counts = new Float64Array(k);
+
+        for (let j = 0; j < points.length; j++) {
+            let bestC = 0, bestD = Infinity;
+            for (let c = 0; c < k; c++) {
+                const d = distSq(points[j], centroids[c]);
+                if (d < bestD) { bestD = d; bestC = c; }
+            }
+            if (assignments[j] !== bestC) { assignments[j] = bestC; changed = true; }
+            sums[bestC][0] += points[j][0];
+            sums[bestC][1] += points[j][1];
+            sums[bestC][2] += points[j][2];
+            counts[bestC]++;
+        }
+
+        if (!changed && iter > 0) break;
+        for (let c = 0; c < k; c++) {
+            if (counts[c] > 0) {
+                centroids[c] = [sums[c][0] / counts[c], sums[c][1] / counts[c], sums[c][2] / counts[c]];
+            }
+        }
+    }
+
+    const centroidRgb = centroids.map(c => {
+        const rgb = useOklab ? ColorConverter.oklabToRgb(c) : c;
+        return [
+            Math.max(0, Math.min(255, Math.round(rgb[0]))),
+            Math.max(0, Math.min(255, Math.round(rgb[1]))),
+            Math.max(0, Math.min(255, Math.round(rgb[2])))
+        ];
+    });
+
+    for (let j = 0; j < indices.length; j++) {
+        const i = indices[j];
+        const [r, g, b] = centroidRgb[assignments[j]];
+        outData[i] = r; outData[i + 1] = g; outData[i + 2] = b; outData[i + 3] = srcData[i + 3];
+    }
+}
+
+// 포스터화 결과에서 "서로 다른 대표색"이 맞닿은 경계에 잉크 색을 칠해 만화(셀 애니메이션) 느낌의
+// 외곽선을 더한다. extractOutlineLayer(원본의 명암 기반 선화 추출)와는 달리, 여기서는 이미 평평해진
+// 색면 사이의 "경계"를 찾는다 - 그래서 비교는 항상 변형 전 스냅샷 기준으로 해서 칠하는 순서에 따라
+// 결과가 달라지지 않게 한다.
+function drawCelShadingOutline(data, width, height, thresholdPercent, inkHex) {
+    const inkR = parseInt(inkHex.slice(1, 3), 16) || 0;
+    const inkG = parseInt(inkHex.slice(3, 5), 16) || 0;
+    const inkB = parseInt(inkHex.slice(5, 7), 16) || 0;
+
+    const snapshot = new Uint8ClampedArray(data);
+    const thresholdSq = (Math.max(1, Math.min(100, thresholdPercent)) / 100) * 195075; // 255^2*3 기준 비율
+
+    const distSq = (ia, ib) => {
+        const dr = snapshot[ia] - snapshot[ib], dg = snapshot[ia + 1] - snapshot[ib + 1], db = snapshot[ia + 2] - snapshot[ib + 2];
+        return dr * dr + dg * dg + db * db;
+    };
+    const paintInk = (i) => { data[i] = inkR; data[i + 1] = inkG; data[i + 2] = inkB; data[i + 3] = 255; };
+
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const i = (y * width + x) * 4;
+            if (snapshot[i + 3] === 0) continue;
+
+            if (x + 1 < width) {
+                const ni = i + 4;
+                if (snapshot[ni + 3] > 0 && distSq(i, ni) > thresholdSq) { paintInk(i); paintInk(ni); }
+            }
+            if (y + 1 < height) {
+                const ni = i + width * 4;
+                if (snapshot[ni + 3] > 0 && distSq(i, ni) > thresholdSq) { paintInk(i); paintInk(ni); }
+            }
+        }
+    }
+}
+
+// 🌟 [셀 쉐이딩] 팔레트 매칭 "전"에 원본 이미지 자체의 색을 대표색 N개로 미리 뭉개는 단계.
+// Discord에서 공유된 수작업 워크플로(외부 K-Means 양자화 툴로 먼저 색을 단순화 -> 그 결과를
+// 노아도트에 가져와 팔레트 매칭)를 노아도트 안에서 그대로 재현한다 - 복잡한 그라데이션이 평평한
+// 면으로 뭉개지므로, 뒤이은 matchColorAndDither 단계에서 디더링 없이도 깔끔하게 매칭된다.
+export function applyCelShading(source, params = {}) {
+    const {
+        algorithm = 'kmeans',
+        levels = 8,
+        colorSpace = 'oklab',
+        outline = false,
+        outlineThreshold = 50,
+        outlineColor = '#000000',
+        seed = 0
+    } = params;
+
+    const { width, height, data: srcData } = source;
+    const outData = new Uint8ClampedArray(srcData.length);
+
+    if (algorithm === 'uniform') {
+        posterizeUniform(srcData, outData, levels);
+    } else {
+        posterizeKMeans(srcData, outData, width, height, levels, colorSpace === 'oklab', seed);
+    }
+
+    if (outline) {
+        drawCelShadingOutline(outData, width, height, outlineThreshold, outlineColor);
+    }
+
+    return new ImageData(outData, width, height);
+}
+
 function applyPaletteToImage(imageData, palette, options) {
     const { width, height, data } = imageData;
     const posterizedData = new ImageData(width, height);
