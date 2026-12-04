@@ -192,17 +192,12 @@ export const translations = {
 
         //k-means++ 기능
         "sec_kmeans": "스마트 색상 추출 (K-Means)",
-        "label_kmeans_match": "🎯 팔레트 색상 매칭 (안 쓰는 색 끄기)",
-        "desc_kmeans_match": "추출된 색상과 원본 팔레트를 대조하여 사용량이 0인 색상의 체크(✓)를 해제합니다.",
-        "btn_kmeans_match": "🎯 이미지와 매칭하여 팔레트 최적화",
         "label_kmeans_extract": "✨ 커스텀 색상 자동 추출",
         "desc_kmeans_extract": "원본 이미지의 색 다양성 대비 %만큼 대표색을 뽑아 커스텀 팔레트에 추가합니다. (조정 버튼은 %p 단위로 움직입니다)",
         "btn_kmeans_extract": "✨ 최적화된 추천 색상을 커스텀에 추가",
         "btn_usage_extract": "📊 사용량이 많은 색상을 커스텀에 추가",
-        "unit_colors": "{count}색",
         "unit_colors_percent": "{percent}% ({count}색)",
         "msg_no_image_upload_first": "먼저 이미지를 업로드해주세요!",
-        "msg_matching": "⌛ 매칭 분석 중...",
         "msg_extracting": "⌛ 추출 중...",
 
         //팔레트
@@ -239,6 +234,7 @@ export const translations = {
         "label_remove_unused": "🧹 미사용 제거",
         "msg_confirm_remove_unused": "사용되지 않는 커스텀 색상 {count}개를 제거하시겠습니까?",
         "msg_no_unused_colors": "제거할 미사용 색상이 없습니다.",
+        "msg_color_already_in_base": "이미 기본 팔레트에 있는 색상입니다.",
 
         // 중복 색상 검사 팝업
         "title_check_duplicates": "현재 활성화된 팔레트에서 거의 구분되지 않는 중복 색상을 찾아줍니다",
@@ -489,17 +485,12 @@ export const translations = {
 
         //k-means++ 기능(k-means++)
         "sec_kmeans": "Smart Color Extraction (K-Means)",
-        "label_kmeans_match": "🎯 Palette Match (Disable Unused)",
-        "desc_kmeans_match": "Matches extracted colors with the original palette and unchecks colors with 0 usage.",
-        "btn_kmeans_match": "🎯 Optimize Palette by Matching",
         "label_kmeans_extract": "✨ Auto-Extract Custom Colors",
         "desc_kmeans_extract": "Extracts a % of representative colors relative to the original image's color diversity and adds them to the custom palette. (Adjust buttons move in %p steps)",
         "btn_kmeans_extract": "✨ Add Extracted Colors to Custom",
         "btn_usage_extract": "📊 Add Usage Extracted Colors to Custom",
-        "unit_colors": "{count} Colors",
         "unit_colors_percent": "{percent}% ({count} colors)",
         "msg_no_image_upload_first": "Please upload an image first!",
-        "msg_matching": "⌛ Analyzing Match...",
         "msg_extracting": "⌛ Extracting...",
 
         //팔레트 (palette)
@@ -536,6 +527,7 @@ export const translations = {
         "label_remove_unused": "🧹 Remove Unused",
         "msg_confirm_remove_unused": "Remove {count} unused custom color(s)?",
         "msg_no_unused_colors": "There are no unused colors to remove.",
+        "msg_color_already_in_base": "This color is already in the base palette.",
 
         // Duplicate color check popup
         "title_check_duplicates": "Find near-duplicate colors in the currently active palette",

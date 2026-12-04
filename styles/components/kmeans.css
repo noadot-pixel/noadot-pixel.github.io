@@ -53,12 +53,6 @@
     margin-bottom: 20px;
 }
 
-.kmeans-track.track-divider {
-    border-top: 1px dashed var(--border-color);
-    padding-top: 18px;
-    margin-bottom: 0;
-}
-
 .kmeans-control {
     margin-bottom: 12px;
 }
@@ -78,17 +72,10 @@
     word-break: keep-all; /* 영문 텍스트가 단어 중간에 쪼개지지 않도록 보호 */
 }
 
-.kmeans-val-match, 
 .kmeans-val-extract {
     white-space: nowrap; /* 🌟 '12 Colors'가 위아래로 찢어지는 현상 완벽 방지! */
     flex-shrink: 0; /* 창이 아무리 좁아져도 내 공간은 절대 양보 안 함 */
     text-align: right;
-}
-
-/* 🎯 매칭 버튼 수치 컬러 */
-.kmeans-val-match {
-    color: #e67e22;
-    font-weight: bold;
 }
 
 /* ✨ 추출 버튼 수치 컬러 */
@@ -127,15 +114,6 @@
 .kmeans-btn:active {
     transform: scale(0.98); 
     box-shadow: 0 2px 3px rgba(0,0,0,0.15) !important;
-}
-
-/* 🎯 매칭 버튼 (주황색 테마) */
-.kmeans-btn-match {
-    background: linear-gradient(145deg, #e67e22, #d35400);
-    box-shadow: 0 4px 6px rgba(0,0,0,0.15), 0 2px 4px rgba(230, 126, 34, 0.3);
-}
-.kmeans-btn-match:hover {
-    background: linear-gradient(145deg, #f39c12, #e67e22);
 }
 
 .kmeans-btn-extract {

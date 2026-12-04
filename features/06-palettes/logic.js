@@ -37,6 +37,31 @@ export class PaletteSelectorFeature {
         if (addHex) addHex.placeholder = t('ph_hex');
     }
 
+    // 🌟 [피드백 반영] 현재 모드의 "기본 제공" 색상 HEX 목록 - 커스텀 색상 추가(붙여넣기/수동 입력) 시
+    // 이미 기본 팔레트에 있는 색까지 커스텀으로 중복 추가되는 걸 막는 데 쓴다. (geopixels 팔레트
+    // 전체를 복사해서 붙여넣으면, 이미 기본 제공 중인 색까지 전부 커스텀 목록에 또 들어가서
+    // "내가 실제로 몇 개를 추가했는지" 세기 힘들어진다는 피드백)
+    getBasePaletteHexes() {
+        const mode = state.currentMode;
+        let colors = [];
+        if (mode === 'geopixels') {
+            colors = [...geopixelsColors];
+            if (state.useWplaceInGeopixels) colors = colors.concat(wplaceFreeColors, wplacePaidColors);
+            if (state.useUplaceInGeopixels) colors = colors.concat(uplaceColors);
+            if (state.useBplaceInGeopixels) colors = colors.concat(bplaceColors);
+            if (state.useThreeplaceInGeopixels) colors = colors.concat(threeplaceColors);
+        } else if (mode === 'wplace') {
+            colors = [...wplaceFreeColors, ...wplacePaidColors];
+        } else if (mode === 'uplace') {
+            colors = [...uplaceColors];
+        } else if (mode === 'bplace') {
+            colors = [...bplaceColors];
+        } else if (mode === '3place') {
+            colors = [...threeplaceColors];
+        }
+        return new Set(colors.map(c => this.ui.rgbToHex(...c.rgb).toUpperCase()));
+    }
+
     extractColorsFromMessyText(text) {
         const extracted = [];
         let processingText = text;
@@ -145,10 +170,14 @@ export class PaletteSelectorFeature {
                 
                 if (colors.length > 0) {
                     e.preventDefault(); // 글자가 입력칸에 그대로 복사되는 것을 막음 (깔끔!)
-                    
-                    let addedCount = 0;
+
+                    // 🌟 [피드백 반영] 기본 팔레트 전체를 복사해서 붙여넣어도, 이미 기본 제공 중인 색은
+                    // 커스텀으로 또 추가되지 않도록 제외
+                    const basePaletteHexes = this.getBasePaletteHexes();
+                    let addedCount = 0, skippedBaseCount = 0;
                     colors.forEach(rgb => {
                         const hex = this.ui.rgbToHex(...rgb).toUpperCase();
+                        if (basePaletteHexes.has(hex)) { skippedBaseCount++; return; }
                         const exists = state.addedColors.some(c => this.ui.rgbToHex(...c.rgb).toUpperCase() === hex);
                         // 중복이 아니면 팔레트에 쏙쏙 집어넣기
                         if (!exists) {
@@ -157,8 +186,12 @@ export class PaletteSelectorFeature {
                         }
                     });
 
+                    if (addedCount > 0 || skippedBaseCount > 0) {
+                        console.log(`🧹 스마트 붙여넣기로 ${addedCount}개의 색상을 추가했습니다! (기본 팔레트와 겹쳐서 제외된 색: ${skippedBaseCount}개)`);
+                    }
+                    // 🌟 실제로 추가된 색이 있을 때만 재변환 - 전부 기본 팔레트와 겹쳐서 하나도 안 늘었다면
+                    // 활성 팔레트가 그대로이므로 재변환해봤자 결과가 똑같다 (removeUnusedColorsBtn과 같은 이유)
                     if (addedCount > 0) {
-                        console.log(`🧹 스마트 붙여넣기로 ${addedCount}개의 색상을 추가했습니다!`);
                         this.sortAndRefresh();
                         eventBus.emit('PALETTE_UPDATED');
                     }
@@ -184,16 +217,20 @@ export class PaletteSelectorFeature {
                 }
 
                 if (finalRgb) {
-                    const hex = this.ui.rgbToHex(...finalRgb);
-                    const exists = state.addedColors.some(c => this.ui.rgbToHex(...c.rgb) === hex);
+                    const hex = this.ui.rgbToHex(...finalRgb).toUpperCase();
+                    // 🌟 [피드백 반영] 수동 입력도 똑같이, 이미 기본 팔레트에 있는 색이면 중복으로 추가하지 않음
+                    const isBaseColor = this.getBasePaletteHexes().has(hex);
+                    const exists = isBaseColor || state.addedColors.some(c => this.ui.rgbToHex(...c.rgb).toUpperCase() === hex);
                     if (!exists) {
                         state.addedColors.push({ id: Date.now(), rgb: finalRgb, count: 0 });
-                        
+
                         document.getElementById('addHex').value = '';
                         ['addR', 'addG', 'addB'].forEach(id => document.getElementById(id).value = '');
-                        
+
                         this.sortAndRefresh();
                         eventBus.emit('PALETTE_UPDATED');
+                    } else if (isBaseColor) {
+                        alert(t('msg_color_already_in_base') || '이미 기본 팔레트에 있는 색상입니다.');
                     }
                 }
             });
@@ -245,7 +282,14 @@ export class PaletteSelectorFeature {
                 state.disabledHexes = (state.disabledHexes || []).filter(h => !unusedHexes.includes(h) || stillExistingHexes.has(h));
 
                 this.refresh();
-                eventBus.emit('PALETTE_UPDATED');
+                // 🌟 [피드백 반영] 여기서 지우는 색은 전부 count===0(직전 변환에서 단 한 픽셀도 매칭된 적
+                // 없는 색)이라, 활성 팔레트에서 빼도 다른 픽셀의 최근접색 판정은 절대 안 바뀐다(이미 모든
+                // 픽셀에게 "진 후보"였던 색을 치워봤자 "이긴 색"들의 승패에는 영향이 없음). 그런데도
+                // PALETTE_UPDATED를 쏘면 WorkerBridge가 전체 재변환을 돌려서, 큰 이미지에서는 결과가
+                // 똑같은데 로딩만 길어지는 낭비가 있었음. 재변환이 필요 없는 가벼운 전용 이벤트로 교체 -
+                // addedColors 목록 자체를 참조하는 UI(외곽선 드롭다운, K-Means 슬라이더 최대치)는
+                // PALETTE_LIST_CHANGED로도 그대로 갱신된다.
+                eventBus.emit('PALETTE_LIST_CHANGED');
             });
         }
 

@@ -4,6 +4,7 @@ import { state, CONFIG, t, rgbToHex } from '../../core/state.js';
 import { ConversionOptionsUI } from './ui.js';
 import { geopixelsColors, wplaceFreeColors, wplacePaidColors, uplaceColors } from '../../data/palettes.js';
 import { extractExactKMeansPalette } from '../../worker/analysis.js';
+import { buildActivePalette, getPaletteOptionsFromState } from '../../worker/palette-utils.js';
 
 export class ConversionOptionsFeature {
     constructor() {
@@ -16,6 +17,7 @@ export class ConversionOptionsFeature {
         this.updateOutlineDropdown();
         this.updateTextureUI();
         this.updateUIConflictLocks();
+        this.updateCelShadingLevelsMax();
     }
 
     initBusListeners() {
@@ -31,6 +33,15 @@ export class ConversionOptionsFeature {
 
         eventBus.on('MODE_CHANGED', () => this.updateOutlineDropdown());
         eventBus.on('PALETTE_UPDATED', () => this.updateOutlineDropdown());
+        // 🌟 [신규] 재변환 없이 커스텀 팔레트 목록만 바뀐 경우(예: 미사용 색상 제거)에도
+        // 이 드롭다운은 addedColors를 직접 참조하므로 똑같이 갱신해야 한다.
+        eventBus.on('PALETTE_LIST_CHANGED', () => this.updateOutlineDropdown());
+
+        // 🌟 [신규] 셀 쉐이딩 대표색 수 최대치를 활성 팔레트 크기(geopixels/Youplace는 커스텀
+        // 추가・타 사이트 병합으로 수시로 바뀜)에 맞춰 동기화
+        eventBus.on('PALETTE_MODE_CHANGED', () => this.updateCelShadingLevelsMax());
+        eventBus.on('PALETTE_UPDATED', () => this.updateCelShadingLevelsMax());
+        eventBus.on('PALETTE_LIST_CHANGED', () => this.updateCelShadingLevelsMax());
         
         eventBus.on('OPTION_CHANGED', () => {
             this.updateOutlineDropdown();
@@ -245,6 +256,29 @@ export class ConversionOptionsFeature {
         if (geoSmartSection) {
             const isGeoMode = document.getElementById('mode-geopixels')?.checked || state.currentMode === 'geopixels';
             geoSmartSection.style.display = isGeoMode ? 'block' : 'none';
+        }
+    }
+
+    // 🌟 [신규] 셀 쉐이딩 "대표색 수" 슬라이더의 최대치를 "지금 실제로 매칭에 쓰이는 활성 팔레트
+    // 크기"에 맞춘다. 대표색을 활성 팔레트보다 많이 뽑아봤자 매칭 단계에서 어차피 같은 팔레트
+    // 색으로 뭉뚱그려지므로 의미가 없다. geopixels/Youplace처럼 커스텀 색상 추가・다른 사이트
+    // 팔레트 병합이 가능한 모드는 팔레트 크기가 수시로 바뀌므로, 그 변화에 맞춰 매번 다시 계산한다
+    // (worker/palette-utils.js의 buildActivePalette는 비활성화된 색(disabledHexes)까지 정확히
+    // 제외한 "진짜" 활성 팔레트 크기를 돌려준다 - 07-kmeans의 자체 집계보다 정확함).
+    updateCelShadingLevelsMax() {
+        const slider = document.getElementById('celShadingLevelsSlider');
+        if (!slider) return;
+
+        const paletteOptions = getPaletteOptionsFromState(state);
+        const activePaletteSize = buildActivePalette(paletteOptions).length;
+        const maxLevels = Math.max(2, activePaletteSize);
+
+        slider.max = maxLevels;
+        if (parseInt(slider.value, 10) > maxLevels) {
+            slider.value = maxLevels;
+            state.celShadingLevelsSlider = maxLevels;
+            const label = document.getElementById('celShadingLevelsVal');
+            if (label) label.textContent = maxLevels;
         }
     }
 

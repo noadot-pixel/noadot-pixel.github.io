@@ -96,7 +96,11 @@ function makeSeededRng(seed) {
 // 채널별로 N단계(levels)에 균등하게 스냅하는 고전적 "포스터화". K-Means보다 훨씬 가볍고,
 // 색상 분포와 무관하게 기계적으로 단순화된다 - 사진보다는 원래 색이 단순한 일러스트/아이콘에 적합.
 function posterizeUniform(srcData, outData, levels) {
-    const n = Math.max(2, Math.min(64, Math.round(levels) || 8));
+    // 🌟 상한을 64로 하드코딩하지 않는다 - 대표색 수 슬라이더의 실제 상한은 features/05-color-engine/
+    // logic.js의 updateCelShadingLevelsMax()가 "지금 활성화된 팔레트 크기"에 맞춰 동적으로 정한다
+    // (geopixels/Youplace는 커스텀 색상・타 사이트 병합으로 64를 훌쩍 넘을 수 있음). 256은 그냥
+    // 8bit 채널 자체의 물리적 한계(더 쪼개봤자 의미 없음)에 대한 방어선일 뿐이다.
+    const n = Math.max(2, Math.min(256, Math.round(levels) || 8));
     const step = 255 / (n - 1);
     for (let i = 0; i < srcData.length; i += 4) {
         if (srcData[i + 3] === 0) {

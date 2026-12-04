@@ -1,7 +1,7 @@
 // js/features/07-kmeans/logic.js
 import { eventBus } from '../../core/EventBus.js';
 import { state, t, rgbToHex, supportsCustomColors } from '../../core/state.js';
-import { geopixelsColors, wplaceFreeColors, wplacePaidColors, uplaceColors, bplaceColors, threeplaceColors } from '../../data/palettes.js';
+import { geopixelsColors, uplaceColors } from '../../data/palettes.js';
 
 // 🌟 [신규] '커스텀 색상 자동 추출' 슬라이더(addSlider)를 절대 색상 수(1~256) 대신
 // "원본 이미지의 실질 색 다양성 대비 %"로 재정의.
@@ -98,23 +98,13 @@ export class KMeansFeature {
     }
 
     initEvents() {
-        this.matchSlider = document.getElementById('matchSlider');
-        this.matchSliderVal = document.getElementById('matchSliderVal');
-        this.btnMatch = document.getElementById('btnKmeansMatch');
-
         this.addSlider = document.getElementById('addSlider');
         this.addSliderVal = document.getElementById('addSliderVal');
         this.btnExtract = document.getElementById('btnKmeansExtract');
-        
+
         // 🌟 [추가] 사용량 기반 추출 버튼
         this.btnUsageExtract = document.getElementById('btnUsageExtract');
-        this.track2Container = document.getElementById('kmeans-track-match');
 
-        if (this.matchSlider) {
-            this.matchSlider.addEventListener('input', (e) => {
-                if (this.matchSliderVal) this.matchSliderVal.textContent = t('unit_colors', { count: e.target.value });
-            });
-        }
         if (this.addSlider) {
             // 🌟 초기 슬라이더 위치를 기본 % 값에 대응하는 raw 위치로 세팅
             this.addSlider.value = this.percentToRaw(ADD_SLIDER_DEFAULT_PERCENT);
@@ -122,8 +112,7 @@ export class KMeansFeature {
             this.updateAddSliderLabel();
         }
 
-        // 🌟 [추가] +/- 미세 조정 버튼 이벤트 탑재!
-        // addSlider는 이제 raw 위치가 아니라 %(%p 단위)로 조정하고, matchSlider는 기존처럼 색상 개수 그대로 조정한다.
+        // 🌟 [추가] +/- 미세 조정 버튼 이벤트 탑재! (addSlider는 raw 위치가 아니라 %(%p 단위)로 조정)
         document.querySelectorAll('.adjust-btn').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 const targetId = e.target.getAttribute('data-target');
@@ -144,8 +133,7 @@ export class KMeansFeature {
             });
         });
 
-        if (this.btnMatch) this.btnMatch.addEventListener('click', () => this.sendKmeansRequest('match', this.matchSlider.value));
-        if (this.btnExtract) this.btnExtract.addEventListener('click', () => this.sendKmeansRequest('add', this.getAddSliderColorCount()));
+        if (this.btnExtract) this.btnExtract.addEventListener('click', () => this.sendKmeansRequest(this.getAddSliderColorCount()));
         // 🌟 [추가] 사용량 추출 0초 컷 명령
         if (this.btnUsageExtract) this.btnUsageExtract.addEventListener('click', () => this.processUsageExtraction(this.getAddSliderColorCount()));
     }
@@ -153,6 +141,9 @@ export class KMeansFeature {
     initBusListeners() {
         eventBus.on('PALETTE_MODE_CHANGED', () => this.updateUI());
         eventBus.on('PALETTE_UPDATED', () => this.updateUI());
+        // 🌟 [신규] 재변환 없이 커스텀 팔레트 목록만 바뀐 경우(예: 미사용 색상 제거)에도
+        // 추출 % 기준(getRemainingColorBasis)이 addedColors 길이에 좌우되므로 갱신 필요
+        eventBus.on('PALETTE_LIST_CHANGED', () => this.updateUI());
         
         // 🌟 [핵심] 변환이 끝날 때마다 영수증(colorCounts)을 보관해둡니다!
         eventBus.on('CONVERSION_COMPLETE', (payload) => {
@@ -170,24 +161,18 @@ export class KMeansFeature {
         });
 
         eventBus.on('LANGUAGE_CHANGED', () => {
-            if (this.matchSliderVal && this.matchSlider) this.matchSliderVal.textContent = t('unit_colors', { count: this.matchSlider.value });
             this.updateAddSliderLabel();
             if (!this.pendingTask) {
-                if (this.btnMatch) this.btnMatch.textContent = t('btn_kmeans_match');
                 if (this.btnExtract) this.btnExtract.textContent = t('btn_kmeans_extract');
                 if (this.btnUsageExtract) this.btnUsageExtract.textContent = t('btn_usage_extract') || "📊 사용량 랭킹 추출";
             }
         });
-        
+
         eventBus.on('KMEANS_EXTRACTION_COMPLETE', (payload) => {
             if (!payload || !payload.colors) return;
-            const extractedColors = payload.colors;
-
-            if (this.pendingTask === 'match') this.processMatching(extractedColors);
-            else if (this.pendingTask === 'add') this.processExtraction(extractedColors);
+            if (this.pendingTask === 'add') this.processExtraction(payload.colors);
 
             this.pendingTask = null;
-            if (this.btnMatch) this.btnMatch.textContent = t('btn_kmeans_match');
             if (this.btnExtract) this.btnExtract.textContent = t('btn_kmeans_extract');
         });
     }
@@ -197,30 +182,6 @@ export class KMeansFeature {
         const extractTrack = document.getElementById('kmeans-track-extract');
         
         if (extractTrack) extractTrack.style.display = supportsCustomColors(mode) ? 'block' : 'none';
-
-        if (this.matchSlider) {
-            let maxCount = 16;
-            if (mode === 'wplace') maxCount = wplaceFreeColors.length + wplacePaidColors.length;
-            // 🌟 [2026-09] Youplace도 GeoPixels처럼 커스텀 색상을 추가할 수 있어져서, 매칭 가능한 색상 수도 그만큼 늘어남
-            else if (mode === 'uplace') maxCount = uplaceColors.length + (state.addedColors || []).length;
-            else if (mode === 'bplace') maxCount = bplaceColors.length;
-            else if (mode === '3place') maxCount = threeplaceColors.length;
-            else if (mode === 'geopixels') {
-                const customCount = (state.addedColors || []).length;
-                // 🌟 geopixels에 다른 사이트 팔레트를 병합해서 쓰는 만큼 매칭 가능한 색상 수도 늘려줌
-                // (예: geopixels 29개 + wplace 63개 = 102개). 이 병합은 geopixels 모드에서만 존재하는 옵션.
-                let baseCount = geopixelsColors.length;
-                if (state.useWplaceInGeopixels) baseCount += wplaceFreeColors.length + wplacePaidColors.length;
-                if (state.useUplaceInGeopixels) baseCount += uplaceColors.length;
-                if (state.useBplaceInGeopixels) baseCount += bplaceColors.length;
-                if (state.useThreeplaceInGeopixels) baseCount += threeplaceColors.length;
-                maxCount = baseCount + customCount;
-            }
-            maxCount = Math.max(2, maxCount);
-            this.matchSlider.max = maxCount;
-            if (parseInt(this.matchSlider.value) > maxCount) this.matchSlider.value = maxCount;
-            if (this.matchSliderVal) this.matchSliderVal.textContent = t('unit_colors', { count: this.matchSlider.value });
-        }
 
         // 🌟 커스텀 팔레트가 늘거나 줄 때마다(추출/사용량/수동 추가·삭제 등) addSlider의 "남은 %" 기준도 즉시 갱신
         this.updateAddSliderLabel();
@@ -249,7 +210,7 @@ export class KMeansFeature {
         this.processExtraction(sortedColors);
     }
 
-    sendKmeansRequest(task, count) {
+    sendKmeansRequest(count) {
         // 🌟 [핵심 변경] 원본 이미지 대신 변환/리사이징 된 이미지를 브릿지에 실어 보냅니다!
         const targetData = state.latestConversionData || state.originalImageData;
 
@@ -258,9 +219,8 @@ export class KMeansFeature {
             return;
         }
 
-        this.pendingTask = task;
-        if (task === 'match' && this.btnMatch) this.btnMatch.textContent = t('msg_matching');
-        if (task === 'add' && this.btnExtract) this.btnExtract.textContent = t('msg_extracting');
+        this.pendingTask = 'add';
+        if (this.btnExtract) this.btnExtract.textContent = t('msg_extracting');
 
         eventBus.emit('REQUEST_KMEANS_EXTRACTION', {
             options: {
@@ -275,38 +235,6 @@ export class KMeansFeature {
     // 🌟 [정리] core/state.js의 공용 유틸을 그대로 위임 (여러 파일에 중복 구현되어 있던 것을 통합)
     rgbToHex(rgbArray) {
         return rgbToHex(...rgbArray);
-    }
-
-    processMatching(extractedColors) {
-        const mode = state.currentMode;
-        let targetPalette = [];
-        
-        if (mode === 'wplace') targetPalette = [...wplaceFreeColors, ...wplacePaidColors];
-        else if (mode === 'uplace') targetPalette = [...uplaceColors, ...(state.addedColors || [])];
-        else if (mode === 'bplace') targetPalette = bplaceColors;
-        else if (mode === '3place') targetPalette = threeplaceColors;
-        else if (mode === 'geopixels') targetPalette = [...geopixelsColors, ...(state.addedColors || [])];
-
-        const matchedHexes = new Set();
-        
-        extractedColors.forEach(exRgb => {
-            let minDist = Infinity;
-            let bestHex = null;
-            targetPalette.forEach(pColor => {
-                const distSq = Math.pow(exRgb[0]-pColor.rgb[0], 2) + Math.pow(exRgb[1]-pColor.rgb[1], 2) + Math.pow(exRgb[2]-pColor.rgb[2], 2);
-                if (distSq < minDist) {
-                    minDist = distSq;
-                    bestHex = this.rgbToHex(pColor.rgb);
-                }
-            });
-            if (bestHex) matchedHexes.add(bestHex);
-        });
-
-        const allTargetHexes = targetPalette.map(c => this.rgbToHex(c.rgb));
-        state.disabledHexes = allTargetHexes.filter(hex => !matchedHexes.has(hex));
-
-        console.log(`[트랙1: 매칭완료] 목표: ${extractedColors.length}색 / 실제 활성화: ${matchedHexes.size}색 유지`);
-        eventBus.emit('PALETTE_UPDATED');
     }
 
     processExtraction(extractedColors) {
