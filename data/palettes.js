@@ -114,6 +114,31 @@ export const bplaceColors = bplaceHexList.map(hex => ({
     ]
 }));
 
+// 🌟 [신규] NoaPlace(place.keibot.net) 팔레트. 사이트 소스(js/core/config.js)를 직접 확인한 결과:
+// 기본 1~63번은 wplace 팔레트와 완전히 동일(순서까지 Palette.java와 일치해야 한다는 주석 확인,
+// noadot의 wplaceFreeColors+wplacePaidColors와 색상 구성이 100% 일치함도 직접 대조 확인함).
+// 그 위에 이 사이트만의 "확장 기본 색" 39가지(192~230번)가 더 있고, 이건 "인접한 두 wplace 색의
+// 중간색"으로 설계되어 완전히 새로운 색상이다 - 이 39개만 따로 뽑아둔다(이름 정보는 없음).
+// (64~191번은 상점에서 구매해 서버에 공유 등록되는 유동적인 색상이라 고정 팔레트가 아니므로 제외 -
+// 노아도트의 "커스텀 색상 추가" 기능과 같은 역할이라 supportsCustomColors로 대응한다)
+const noaplaceExtHexList = [
+    "#5A5A5A", "#C91521", "#F44E4B", "#F26E21", "#FB9518", "#F8C422",
+    "#FCEC7C", "#11D072", "#4DF36D", "#0E988A", "#12C8B2", "#3472C1",
+    "#5FADF2", "#38B8C9", "#8EF9F2", "#5C41D7", "#8281F9", "#9122A9",
+    "#C56CD9", "#DC107D", "#F05695", "#7F572F", "#B88647", "#B19931",
+    "#D7C148", "#528042", "#6FAD5F", "#625AA4", "#9890DB", "#E59964",
+    "#FCBC8E", "#B66961", "#E69B8E", "#8C745F", "#B99D80", "#505767",
+    "#9097AF", "#817855", "#B1A985"
+];
+
+export const noaplaceExtColors = noaplaceExtHexList.map(hex => ({
+    rgb: [
+        parseInt(hex.slice(1, 3), 16),
+        parseInt(hex.slice(3, 5), 16),
+        parseInt(hex.slice(5, 7), 16)
+    ]
+}));
+
 // 🌟 [신규] 3Place 블루프린트(.3place-blueprint) 파일 내부에서 색상을 가리키는 고정 순서의 전체 64색 팔레트.
 // 실제로 사이트에서 뽑은 blueprint 파일 두 개(용도가 다른 모델)를 비교해서 확인한 사실:
 //   - palette 배열은 항상 이 64색 전체를 "이 순서 그대로" 담고 있고, 실제로 몇 색만 쓰였는지는 상관없음

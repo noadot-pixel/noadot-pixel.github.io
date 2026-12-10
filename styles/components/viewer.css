@@ -229,7 +229,7 @@
     bottom: 45px;
     background: var(--bg-surface);
     border: 1px solid var(--border-color);
-    padding: 14px;
+    padding: 18px;
     border-radius: 10px;
     box-shadow: 0 8px 24px rgba(0,0,0,0.5);
     z-index: 2000;
@@ -237,8 +237,19 @@
     color: var(--text-primary);
 }
 
-.dl-popup-split { left: -20px; width: max-content; }
+.dl-popup-split { left: -20px; width: max-content; min-width: 220px; }
 .dl-popup-wplace { right: -20px; width: 240px; }
+
+/* 🌟 [UI 확장] 분할 팝업에 "크기로 자르기" 옵션이 추가되면서, 숫자 입력칸이 2자리를 넘는 픽셀
+   값(예: 1000)도 다뤄야 해서 기존보다 넉넉하게 키웠다. */
+.dl-popup-desc {
+    display: block;
+    color: var(--text-secondary);
+    font-size: 0.75em;
+    line-height: 1.4;
+    margin: -4px 0 12px;
+    text-align: center;
+}
 
 .dl-popup-title {
     margin-bottom: 12px;
@@ -256,7 +267,7 @@
 }
 
 .dl-input-number {
-    width: 50px;
+    width: 64px;
     text-align: center;
     background: var(--bg-color);
     color: var(--text-primary);
@@ -382,7 +393,7 @@
     background: linear-gradient(145deg, #3498db, #2980b9);
     color: white;
     border: none;
-    padding: 10px 20px;
+    padding: 12px 26px;
     border-radius: 20px;
     font-weight: bold;
     cursor: pointer;

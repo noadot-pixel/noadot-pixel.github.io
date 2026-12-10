@@ -1,7 +1,7 @@
 // js/features/07-kmeans/logic.js
 import { eventBus } from '../../core/EventBus.js';
 import { state, t, rgbToHex, supportsCustomColors } from '../../core/state.js';
-import { geopixelsColors, uplaceColors } from '../../data/palettes.js';
+import { geopixelsColors, uplaceColors, wplaceFreeColors, wplacePaidColors, noaplaceExtColors } from '../../data/palettes.js';
 
 // 🌟 [신규] '커스텀 색상 자동 추출' 슬라이더(addSlider)를 절대 색상 수(1~256) 대신
 // "원본 이미지의 실질 색 다양성 대비 %"로 재정의.
@@ -179,9 +179,13 @@ export class KMeansFeature {
 
     updateUI() {
         const mode = state.currentMode || 'geopixels';
-        const extractTrack = document.getElementById('kmeans-track-extract');
-        
-        if (extractTrack) extractTrack.style.display = supportsCustomColors(mode) ? 'block' : 'none';
+
+        // 🌟 [버그 수정] "팔레트 매칭 최적화" 트랙 제거 이후, kmeans-track-extract 하나만 숨기면
+        // 커스텀 색상을 지원 안 하는 모드(wplace 등)에서 제목("3. 스마트 색상 추출")과 빈 테두리
+        // 상자만 남아 보이는 문제가 있었다(과거엔 매칭 트랙이 항상 보여서 안 비어 보였음).
+        // 이제 섹션 전체를 토글해서, 커스텀 색상을 지원 안 하는 모드에서는 아예 안 보이게 한다.
+        const sectionGroup = document.getElementById('kmeans-section-group');
+        if (sectionGroup) sectionGroup.style.display = supportsCustomColors(mode) ? '' : 'none';
 
         // 🌟 커스텀 팔레트가 늘거나 줄 때마다(추출/사용량/수동 추가·삭제 등) addSlider의 "남은 %" 기준도 즉시 갱신
         this.updateAddSliderLabel();
@@ -241,7 +245,9 @@ export class KMeansFeature {
         if (!supportsCustomColors(state.currentMode)) return;
         if (!state.addedColors) state.addedColors = [];
 
-        const baseColors = state.currentMode === 'uplace' ? uplaceColors : geopixelsColors;
+        const baseColors = state.currentMode === 'uplace' ? uplaceColors
+            : state.currentMode === 'noaplace' ? [...wplaceFreeColors, ...wplacePaidColors, ...noaplaceExtColors]
+            : geopixelsColors;
         let addedCount = 0;
         extractedColors.forEach(rgb => {
             const hex = this.rgbToHex(rgb);

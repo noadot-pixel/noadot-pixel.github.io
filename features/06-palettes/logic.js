@@ -2,12 +2,12 @@
 import { eventBus } from '../../core/EventBus.js';
 import { state, t } from '../../core/state.js'; // 🌟 번역 함수 수입!
 import { PaletteSelectorUI } from './ui.js';
-import { geopixelsColors, wplaceFreeColors, wplacePaidColors, uplaceColors, bplaceColors, threeplaceColors } from '../../data/palettes.js';
+import { geopixelsColors, wplaceFreeColors, wplacePaidColors, uplaceColors, bplaceColors, threeplaceColors, noaplaceExtColors } from '../../data/palettes.js';
 import { DuplicateCheckModal } from './duplicate-check-ui.js';
 
 // 🌟 마지막으로 쓰던 팔레트 모드를 언어 설정과 같은 방식(localStorage)으로 기억합니다.
 const PALETTE_MODE_STORAGE_KEY = 'noadot-palette-mode';
-const VALID_PALETTE_MODES = ['geopixels', 'wplace', 'uplace', 'bplace', '3place'];
+const VALID_PALETTE_MODES = ['geopixels', 'wplace', 'uplace', 'bplace', '3place', 'noaplace'];
 
 export class PaletteSelectorFeature {
     constructor() {
@@ -50,6 +50,7 @@ export class PaletteSelectorFeature {
             if (state.useUplaceInGeopixels) colors = colors.concat(uplaceColors);
             if (state.useBplaceInGeopixels) colors = colors.concat(bplaceColors);
             if (state.useThreeplaceInGeopixels) colors = colors.concat(threeplaceColors);
+            if (state.useNoaplaceInGeopixels) colors = colors.concat(wplaceFreeColors, wplacePaidColors, noaplaceExtColors);
         } else if (mode === 'wplace') {
             colors = [...wplaceFreeColors, ...wplacePaidColors];
         } else if (mode === 'uplace') {
@@ -58,6 +59,8 @@ export class PaletteSelectorFeature {
             colors = [...bplaceColors];
         } else if (mode === '3place') {
             colors = [...threeplaceColors];
+        } else if (mode === 'noaplace') {
+            colors = [...wplaceFreeColors, ...wplacePaidColors, ...noaplaceExtColors];
         }
         return new Set(colors.map(c => this.ui.rgbToHex(...c.rgb).toUpperCase()));
     }
@@ -391,6 +394,16 @@ export class PaletteSelectorFeature {
             useThreeplaceChk.checked = state.useThreeplaceInGeopixels || false;
             useThreeplaceChk.addEventListener('change', (e) => {
                 state.useThreeplaceInGeopixels = e.target.checked;
+                this.refresh();
+                eventBus.emit('PALETTE_UPDATED');
+            });
+        }
+
+        const useNoaplaceChk = document.getElementById('useNoaplaceInGeopixels');
+        if (useNoaplaceChk) {
+            useNoaplaceChk.checked = state.useNoaplaceInGeopixels || false;
+            useNoaplaceChk.addEventListener('change', (e) => {
+                state.useNoaplaceInGeopixels = e.target.checked;
                 this.refresh();
                 eventBus.emit('PALETTE_UPDATED');
             });

@@ -2,7 +2,7 @@
 import { eventBus } from '../../core/EventBus.js';
 import { state, rgbToHex, t, supportsCustomColors } from '../../core/state.js';
 import { ImageViewerUI } from './ui.js';
-import { geopixelsColors, wplaceFreeColors, wplacePaidColors, uplaceColors } from '../../data/palettes.js';
+import { geopixelsColors, wplaceFreeColors, wplacePaidColors, uplaceColors, noaplaceExtColors } from '../../data/palettes.js';
 import { smartResize } from '../../worker/smart-resizer.js';
 import { compositeLayers, isLayerStackReady } from '../../core/LayerCompositor.js';
 import { getPaletteOptionsFromState, buildActivePalette, createPaletteSnapper } from '../../worker/palette-utils.js';
@@ -357,6 +357,16 @@ export class ImageViewerFeature {
                 isSplit: getChecked(['chkDlSplit', 'm-chkDlSplit']),
                 splitCols: getVal(['splitCols', 'm-splitCols'], 2),
                 splitRows: getVal(['splitRows', 'm-splitRows'], 2),
+                // 🌟 [신규] "크기로 자르기" - 열x행 개수 대신 조각 1개의 픽셀 크기를 직접 지정.
+                // 실제 계산(개수 환산, 가장자리 자투리 처리)은 worker/download.js가 전담한다.
+                splitMode: (() => {
+                    const mobileRadio = document.querySelector('input[name="m-splitMode"]:checked');
+                    if (mobileRadio && mobileRadio.offsetParent !== null) return mobileRadio.value;
+                    const pcRadio = document.querySelector('input[name="splitMode"]:checked');
+                    return pcRadio ? pcRadio.value : 'count';
+                })(),
+                splitTileWidth: getVal(['splitTileWidth', 'm-splitTileWidth'], 100),
+                splitTileHeight: getVal(['splitTileHeight', 'm-splitTileHeight'], 100),
                 maintainSize: getChecked(['chkMaintainSize', 'm-chkMaintainSize']),
 
                 isWplace: isWplace,
@@ -447,6 +457,28 @@ export class ImageViewerFeature {
         setupToggle('m-chkDlSplit', 'm-popupDlSplit');
         setupToggle('m-chkDlWplace', 'm-popupDlWplace');
         setupToggle('m-chkDl3place', 'm-popupDl3place');
+
+        // 🌟 [신규] 분할 방식 전환(개수로 자르기 ↔ 크기로 자르기) - 선택된 방식의 입력칸만 보여준다.
+        // PC/모바일 라디오 그룹 이름이 서로 달라서(name="splitMode" vs "m-splitMode") 각각 따로 배선.
+        const setupSplitModeToggle = (radioName, countFieldsId, sizeFieldsId, descId) => {
+            const radios = document.querySelectorAll(`input[name="${radioName}"]`);
+            const countFields = document.getElementById(countFieldsId);
+            const sizeFields = document.getElementById(sizeFieldsId);
+            const desc = document.getElementById(descId);
+            if (!radios.length) return;
+
+            radios.forEach(radio => {
+                radio.addEventListener('change', (e) => {
+                    const isSize = e.target.value === 'size';
+                    if (countFields) countFields.style.display = isSize ? 'none' : 'flex';
+                    if (sizeFields) sizeFields.style.display = isSize ? 'flex' : 'none';
+                    if (desc) desc.style.display = isSize ? 'block' : 'none';
+                });
+            });
+        };
+
+        setupSplitModeToggle('splitMode', 'splitByCountFields', 'splitBySizeFields', 'descSplitTileSize');
+        setupSplitModeToggle('m-splitMode', 'm-splitByCountFields', 'm-splitBySizeFields', 'm-descSplitTileSize');
 
         // 🌟 [신규] wplace.live "공유(Share)" 링크(https://wplace.live/?lat=...&lng=...)를 붙여넣으면
         // TX/TY/PX/PY를 자동으로 채워준다. 확장 스크립트(블루마블 등) 없이는 좌표가 화면에 안 보이는
@@ -959,7 +991,9 @@ export class ImageViewerFeature {
         //중복 검사 (커스텀 & 기본 팔레트)
         if (!state.addedColors) state.addedColors = [];
         const existsInCustom = state.addedColors.some(c => rgbToHex(...c.rgb) === hex);
-        const baseColors = state.currentMode === 'uplace' ? uplaceColors : geopixelsColors;
+        const baseColors = state.currentMode === 'uplace' ? uplaceColors
+            : state.currentMode === 'noaplace' ? [...wplaceFreeColors, ...wplacePaidColors, ...noaplaceExtColors]
+            : geopixelsColors;
         const existsInBase = baseColors.some(c => rgbToHex(...c.rgb) === hex);
 
         if (existsInCustom || existsInBase) {

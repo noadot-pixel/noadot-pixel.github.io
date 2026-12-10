@@ -32,12 +32,29 @@
                             <input type="checkbox" id="chkDlSplit"> <span data-i18n="dl_split">분할(.zip)</span>
                         </label>
                         <div id="popupDlSplit" class="dl-popup dl-popup-split">
-                            <div class="dl-popup-title" data-i18n="dl_split_title">분할 수 (가로 x 세로)</div>
-                            <div class="dl-popup-inputs">
+                            <div class="dl-popup-title" data-i18n="dl_split_title">도안 분할 설정</div>
+
+                            <div class="dl-radio-row">
+                                <label><input type="radio" name="splitMode" value="count" checked> <span data-i18n="dl_split_mode_count">개수로 자르기</span></label>
+                                <label><input type="radio" name="splitMode" value="size"> <span data-i18n="dl_split_mode_size">크기로 자르기</span></label>
+                            </div>
+
+                            <div id="splitByCountFields" class="dl-popup-inputs">
                                 <input type="number" id="splitCols" value="2" min="1" class="dl-input-number">
                                 <span>x</span>
                                 <input type="number" id="splitRows" value="2" min="1" class="dl-input-number">
                             </div>
+
+                            <div id="splitBySizeFields" class="dl-popup-inputs" style="display: none;">
+                                <input type="number" id="splitTileWidth" value="100" min="1" class="dl-input-number">
+                                <span>x</span>
+                                <input type="number" id="splitTileHeight" value="100" min="1" class="dl-input-number">
+                                <span data-i18n="unit_px">px</span>
+                            </div>
+                            <small id="descSplitTileSize" class="dl-popup-desc" data-i18n="desc_split_tile_size" style="display: none;">
+                                지정한 크기로 자르고, 가장자리에 남는 부분은 더 작은 조각이 됩니다.
+                            </small>
+
                             <label class="dl-label-small">
                                 <input type="checkbox" id="chkMaintainSize" checked> <span data-i18n="dl_maintain_size">원본 사이즈 유지 (투명화)</span>
                             </label>

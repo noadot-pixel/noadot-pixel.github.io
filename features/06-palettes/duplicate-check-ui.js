@@ -3,7 +3,7 @@
 // "최종 결정"을 누르기 전까지는 실제 state.disabledHexes를 절대 건드리지 않는다.
 import { eventBus } from '../../core/EventBus.js';
 import { state, t, rgbToHex, getTextColorForBg } from '../../core/state.js';
-import { geopixelsColors, wplaceFreeColors, wplacePaidColors, uplaceColors, bplaceColors, threeplaceColors } from '../../data/palettes.js';
+import { geopixelsColors, wplaceFreeColors, wplacePaidColors, uplaceColors, bplaceColors, threeplaceColors, noaplaceExtColors } from '../../data/palettes.js';
 import { findDuplicateZones } from './duplicate-finder.js';
 
 export class DuplicateCheckModal {
@@ -225,6 +225,7 @@ export class DuplicateCheckModal {
             if (state.useUplaceInGeopixels) addAll(uplaceColors);
             if (state.useBplaceInGeopixels) addAll(bplaceColors);
             if (state.useThreeplaceInGeopixels) addAll(threeplaceColors);
+            if (state.useNoaplaceInGeopixels) { addAll(wplaceFreeColors); addAll(wplacePaidColors); addAll(noaplaceExtColors); }
             addAll(state.addedColors || []);
         } else if (mode === 'wplace') {
             addAll(wplaceFreeColors); addAll(wplacePaidColors);
@@ -234,6 +235,8 @@ export class DuplicateCheckModal {
             addAll(bplaceColors);
         } else if (mode === '3place') {
             addAll(threeplaceColors);
+        } else if (mode === 'noaplace') {
+            addAll(wplaceFreeColors); addAll(wplacePaidColors); addAll(noaplaceExtColors);
         }
 
         return Array.from(seen.values());

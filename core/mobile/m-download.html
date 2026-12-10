@@ -11,10 +11,24 @@
                 <input type="checkbox" id="m-chkDlSplit"> <span data-i18n="dl_split">✂️ 도안 분할 다운로드 (.zip)</span>
             </label>
             <div id="m-popupDlSplit" class="m-sub-options" style="display: none;">
-                <div style="display: flex; gap: 10px; margin-bottom: 8px;">
+                <div class="dl-radio-row" style="margin-bottom: 10px;">
+                    <label><input type="radio" name="m-splitMode" value="count" checked> <span data-i18n="dl_split_mode_count">개수로 자르기</span></label>
+                    <label><input type="radio" name="m-splitMode" value="size"> <span data-i18n="dl_split_mode_size">크기로 자르기</span></label>
+                </div>
+
+                <div id="m-splitByCountFields" style="display: flex; gap: 10px; margin-bottom: 8px;">
                     <label style="flex: 1; font-size: 0.9em;">가로 <input type="number" id="m-splitCols" value="2" min="1" class="ui-input" style="width:100%;"></label>
                     <label style="flex: 1; font-size: 0.9em;">세로 <input type="number" id="m-splitRows" value="2" min="1" class="ui-input" style="width:100%;"></label>
                 </div>
+
+                <div id="m-splitBySizeFields" style="display: none; gap: 10px; margin-bottom: 8px;">
+                    <label style="flex: 1; font-size: 0.9em;">가로(px) <input type="number" id="m-splitTileWidth" value="100" min="1" class="ui-input" style="width:100%;"></label>
+                    <label style="flex: 1; font-size: 0.9em;">세로(px) <input type="number" id="m-splitTileHeight" value="100" min="1" class="ui-input" style="width:100%;"></label>
+                </div>
+                <small id="m-descSplitTileSize" data-i18n="desc_split_tile_size" style="display: none; font-size: 0.8em; color: var(--text-secondary); margin-bottom: 8px;">
+                    지정한 크기로 자르고, 가장자리에 남는 부분은 더 작은 조각이 됩니다.
+                </small>
+
                 <label style="font-size: 0.9em; display: flex; align-items: center; gap: 5px;">
                     <input type="checkbox" id="m-chkMaintainSize" checked> 원본 크기 유지 (투명화)
                 </label>

@@ -224,9 +224,24 @@ self.onmessage = async (e) => {
         // ==========================================
         if (options.isSplit) {
             useZip = true;
-            const { splitCols, splitRows, maintainSize } = options;
-            const tileW = Math.ceil(width / splitCols);
-            const tileH = Math.ceil(height / splitRows);
+            const { maintainSize } = options;
+
+            // 🌟 [신규] "크기로 자르기" - 열x행 개수 대신 조각 1개의 실제 픽셀 크기(splitTileWidth/
+            // Height)를 직접 지정할 수 있다. 개수는 그 크기에 맞춰 역산하고(올림), 가장자리에
+            // 남는 부분은 아래 루프가 이미 하던 대로(Math.min(tileW, width-sx)) 더 작은 조각이 된다 -
+            // 개수 기반 분할과 완전히 같은 루프를 타므로 이 분기 바깥은 손댈 게 없다.
+            let splitCols, splitRows, tileW, tileH;
+            if (options.splitMode === 'size') {
+                tileW = Math.max(1, parseInt(options.splitTileWidth, 10) || 100);
+                tileH = Math.max(1, parseInt(options.splitTileHeight, 10) || 100);
+                splitCols = Math.max(1, Math.ceil(width / tileW));
+                splitRows = Math.max(1, Math.ceil(height / tileH));
+            } else {
+                splitCols = options.splitCols;
+                splitRows = options.splitRows;
+                tileW = Math.ceil(width / splitCols);
+                tileH = Math.ceil(height / splitRows);
+            }
 
             const sourceCanvas = new OffscreenCanvas(width, height);
             sourceCanvas.getContext('2d').putImageData(imageData, 0, 0);

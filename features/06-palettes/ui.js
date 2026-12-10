@@ -1,6 +1,6 @@
 import { eventBus } from '../../core/EventBus.js';
 import { state, t, rgbToHex, getTextColorForBg, supportsCustomColors } from '../../core/state.js';
-import { geopixelsColors, wplaceFreeColors, wplacePaidColors, uplaceColors, bplaceColors, threeplaceColors } from '../../data/palettes.js'; // bplaceColors, threeplaceColors 추가!
+import { geopixelsColors, wplaceFreeColors, wplacePaidColors, uplaceColors, bplaceColors, threeplaceColors, noaplaceExtColors } from '../../data/palettes.js'; // bplaceColors, threeplaceColors 추가!
 
 export class PaletteSelectorUI {
     constructor() {
@@ -95,6 +95,10 @@ export class PaletteSelectorUI {
             groups.push({ label: t('palette_bplace') || 'Bplace', colors: bplaceColors });
         } else if (mode === '3place') {
             groups.push({ label: t('palette_3place') || '3Place', colors: threeplaceColors });
+        } else if (mode === 'noaplace') {
+            // 🌟 [신규] NoaPlace 기본 팔레트 = wplace와 완전히 동일한 63색 + 사이트 고유 확장 39색
+            groups.push({ label: t('palette_noaplace_base') || 'NoaPlace 기본색(Wplace 동일)', colors: [...wplaceFreeColors, ...wplacePaidColors] });
+            groups.push({ label: t('palette_noaplace_ext') || 'NoaPlace 확장색', colors: noaplaceExtColors });
         }
 
         groups.forEach(group => {
@@ -212,6 +216,13 @@ export class PaletteSelectorUI {
             {
                 enabled: state.useThreeplaceInGeopixels, containerId: 'threeplace-inclusion-swatches',
                 groups: [{ key: 'all', label: t('palette_3place') || '3Place', colors: threeplaceColors }]
+            },
+            {
+                enabled: state.useNoaplaceInGeopixels, containerId: 'noaplace-inclusion-swatches',
+                groups: [
+                    { key: 'base', label: t('palette_noaplace_base') || 'NoaPlace 기본색(Wplace 동일)', colors: [...wplaceFreeColors, ...wplacePaidColors] },
+                    { key: 'ext', label: t('palette_noaplace_ext') || 'NoaPlace 확장색', colors: noaplaceExtColors }
+                ]
             }
         ];
 
@@ -254,7 +265,7 @@ export class PaletteSelectorUI {
     }
 
     clearInclusionSwatches() {
-        ['wplace-inclusion-swatches', 'uplace-inclusion-swatches', 'bplace-inclusion-swatches', 'threeplace-inclusion-swatches']
+        ['wplace-inclusion-swatches', 'uplace-inclusion-swatches', 'bplace-inclusion-swatches', 'threeplace-inclusion-swatches', 'noaplace-inclusion-swatches']
             .forEach(id => {
                 const el = document.getElementById(id);
                 if (el) el.innerHTML = '';
