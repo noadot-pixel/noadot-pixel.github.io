@@ -1,0 +1,394 @@
+/* =========================================
+   🎛️ 프리셋 추천 구역 (미리보기 위쪽, 캔버스와 분리)
+========================================= */
+
+#preset-strip-slot {
+    flex: 0 0 auto;
+    min-width: 0;
+}
+
+.preset-strip {
+    --preset-thumb: 150px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    padding: 8px 10px 6px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+}
+
+.preset-strip[hidden] {
+    display: none;
+}
+
+.preset-strip-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    font-size: 0.85rem;
+}
+
+.preset-strip-title {
+    font-weight: 800;
+    color: var(--text-main);
+}
+
+.preset-strip-hint {
+    color: var(--text-sub);
+    font-size: 0.75rem;
+}
+
+.preset-status {
+    color: var(--accent-success);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.preset-status:empty {
+    display: none;
+}
+
+/* 카드 줄: 가운데 정렬, 넘치면 가로 스크롤 */
+.preset-cards {
+    display: flex;
+    gap: 10px;
+    max-width: 100%;
+    overflow-x: auto;
+    padding: 2px 2px 6px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-color) transparent;
+}
+
+/* 넘치지 않을 때만 가운데로 (넘칠 땐 margin auto가 0이 되어 왼쪽부터 스크롤) */
+.preset-cards > :first-child { margin-left: auto; }
+.preset-cards > :last-child { margin-right: auto; }
+
+.preset-divider {
+    flex: 0 0 1px;
+    align-self: stretch;
+    margin: 6px 2px 24px;
+    background: var(--border-color);
+}
+
+.preset-card {
+    position: relative;
+    flex: 0 0 auto;
+    width: var(--preset-thumb);
+}
+
+.preset-card-main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    width: 100%;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--text-main);
+    font: inherit;
+    cursor: pointer;
+}
+
+.preset-thumb {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--preset-thumb);
+    height: var(--preset-thumb);
+    border: 2px solid var(--border-color);
+    border-radius: 8px;
+    overflow: hidden;
+    /* 투명 영역이 보이도록 체크무늬 */
+    background: repeating-conic-gradient(rgba(128, 128, 128, 0.22) 0% 25%, transparent 0% 50%) 50% / 12px 12px, var(--bg-color);
+    transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+
+.preset-thumb canvas {
+    display: block;
+    width: calc((var(--preset-thumb) - 4px) * var(--fw, 1));
+    height: calc((var(--preset-thumb) - 4px) * var(--fh, 1));
+    image-rendering: pixelated;
+}
+
+.preset-card-main:hover .preset-thumb,
+.preset-card-main:focus-visible .preset-thumb {
+    border-color: var(--accent-primary);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+}
+
+.preset-card.is-active .preset-thumb {
+    border-color: var(--accent-success);
+    box-shadow: 0 0 0 2px var(--accent-success);
+}
+
+.preset-card.is-active .preset-card-name {
+    color: var(--accent-success);
+    font-weight: 800;
+}
+
+/* 썸네일 만드는 중 / 프리셋 적용 중: 기존 그림 위에 살짝 덮고 스피너 */
+.preset-card.is-running .preset-thumb {
+    border-color: var(--accent-warning, #f0ad4e);
+}
+.preset-card.is-running .preset-thumb::after,
+.preset-thumb.is-loading::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.25) no-repeat center / 26px 26px;
+}
+
+.preset-card.is-running .preset-thumb::before,
+.preset-thumb.is-loading::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    width: 24px;
+    height: 24px;
+    border: 3px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: preset-spin 0.8s linear infinite;
+}
+
+@keyframes preset-spin {
+    to { transform: rotate(360deg); }
+}
+
+.preset-thumb.is-failed {
+    font-size: 1.6rem;
+}
+
+.preset-card-name {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+/* 저장 / 불러오기: 카드 한 칸을 위아래로 나눈 좁은 열 */
+.preset-card-actions {
+    /* 프리셋이 많아 가로로 넘쳐도 저장/불러오기는 항상 오른쪽 끝에 보이도록 고정 */
+    position: sticky;
+    right: 0;
+    z-index: 2;
+    box-sizing: content-box;
+    padding-left: 8px;
+    background: var(--bg-surface);
+    box-shadow: -10px 0 10px -6px var(--bg-surface);
+    width: calc(var(--preset-thumb) * 0.6);
+    height: var(--preset-thumb);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.preset-action-btn {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 0;
+    padding: 4px;
+    border: 2px dashed var(--border-color);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-sub);
+    font: inherit;
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+}
+
+.preset-action-btn:hover,
+.preset-action-btn:focus-visible {
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+}
+
+.preset-action-icon {
+    font-size: 1.4rem;
+    line-height: 1;
+}
+
+.preset-action-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    word-break: keep-all;
+}
+
+/* ── 폴더(카테고리) ── */
+.preset-crumb {
+    font-weight: 800;
+    color: var(--accent-primary);
+}
+
+.preset-crumb:empty,
+.preset-recommend-info:empty,
+.preset-strip-hint:empty {
+    display: none;
+}
+
+.preset-recommend-info {
+    font-size: 0.75rem;
+    color: var(--text-main);
+    background: var(--bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 1px 8px;
+}
+
+.preset-folder .preset-thumb {
+    border-style: solid;
+    border-top-left-radius: 2px; /* 폴더 탭 느낌 */
+}
+
+.preset-folder-badge {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    z-index: 2;
+    padding: 1px 6px;
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1.5;
+    pointer-events: none;
+}
+
+.preset-rec-badge {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    z-index: 2;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--accent-success);
+    color: #111;
+    font-size: 0.7rem;
+    font-weight: 900;
+    line-height: 18px;
+    text-align: center;
+}
+
+.preset-card-sub {
+    max-width: 100%;
+    margin-top: -3px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 0.66rem;
+    color: var(--text-sub);
+}
+
+.preset-folder.is-recommended .preset-card-sub {
+    color: var(--accent-success);
+}
+
+.preset-thumb-empty {
+    font-size: 2rem;
+    color: var(--text-sub);
+}
+
+/* 폴더 안: 맨 앞의 "← 폴더 목록" */
+.preset-card-back {
+    width: calc(var(--preset-thumb) * 0.4);
+    height: var(--preset-thumb);
+    display: flex;
+}
+
+.preset-empty {
+    align-self: center;
+    padding: 0 20px;
+    color: var(--text-sub);
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+
+/* 순서대로 적용하는 동안에는 다른 카드를 못 누르게 */
+.preset-strip.is-busy .preset-card-main,
+.preset-strip.is-busy .preset-action-btn,
+.preset-strip.is-busy .preset-tool-btn {
+    pointer-events: none;
+}
+.preset-strip.is-busy .preset-card:not(.is-running) .preset-thumb {
+    opacity: 0.55;
+}
+.preset-strip.is-busy .preset-status {
+    color: var(--accent-warning, #f0ad4e);
+}
+
+/* 내 프리셋의 내보내기 / 삭제 버튼 (마우스를 올리면 보임, 터치 기기는 항상) */
+.preset-card-tools {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: flex;
+    gap: 4px;
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+
+.preset-card:hover .preset-card-tools,
+.preset-card:focus-within .preset-card-tools {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    .preset-card-tools { opacity: 1; }
+}
+
+.preset-tool-btn {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--bg-surface);
+    font-size: 0.8rem;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.preset-tool-btn:hover {
+    border-color: var(--accent-primary);
+}
+
+/* 모바일: 화면이 좁으니 카드만 작게 (썸네일 자체는 150 기준으로 만들어서 축소 표시) */
+@media (max-width: 768px), (max-aspect-ratio: 4/5) {
+    .preset-strip {
+        --preset-thumb: 84px;
+        margin-bottom: 4px;
+        padding: 6px 6px 4px;
+        border-radius: 0;
+        border-left: none;
+        border-right: none;
+    }
+    .preset-strip-hint { display: none; }
+    .preset-card-name { font-size: 0.7rem; }
+    .preset-card-actions { width: calc(var(--preset-thumb) * 0.8); gap: 4px; }
+    .preset-card-back { width: calc(var(--preset-thumb) * 0.5); }
+    .preset-card-sub, .preset-recommend-info { display: none; }
+    .preset-folder-badge { font-size: 0.6rem; padding: 0 4px; }
+    .preset-action-icon { font-size: 1rem; }
+    .preset-action-label { font-size: 0.6rem; }
+    .preset-tool-btn { width: 22px; height: 22px; font-size: 0.7rem; }
+}

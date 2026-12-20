@@ -460,6 +460,12 @@ export class PaletteSelectorFeature {
             this.sortAndRefresh(); // sortAndRefresh()가 refresh()까지 함께 처리
             eventBus.emit('PALETTE_UPDATED');
         });
+
+        // 프리셋 적용처럼 다른 기능이 추가 색상/비활성 목록을 통째로 갈아끼운 뒤 화면을 맞출 때
+        eventBus.on('PALETTE_STATE_REPLACED', () => {
+            this.sortAndRefresh();
+            eventBus.emit('PALETTE_UPDATED');
+        });
     }
 
     sortAndRefresh() {

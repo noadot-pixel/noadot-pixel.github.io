@@ -15,6 +15,24 @@ const ADD_SLIDER_CURVE = Math.log(0.2) / Math.log(0.5); // p=0.5 -> 20%가 되�
 const ADD_SLIDER_DEFAULT_PERCENT = 6; // 기존 기본값(16/256 ≈ 6%)과 감각을 맞춤
 const COLOR_BASIS_QUANT_SHIFT = 3; // 8bit(256) >> 3 = 채널당 32단계로 양자화해서 안티앨리어싱 잡음 제거
 
+// 🌟 추출한 색 중 "지금 팔레트에 새로 넣을 색"만 고른다 - 이미 추가된 커스텀 색이나 그 모드의 기본 팔레트에
+// 있는 색은 뺀다. 실제 추가(processExtraction)와 프리셋 미리보기 썸네일이 같은 규칙을 쓰도록 공용 함수로 뺐다.
+export function filterNewCustomColors(extractedColors, mode, addedColors = []) {
+    const baseColors = mode === 'uplace' ? uplaceColors
+        : mode === 'noaplace' ? [...wplaceFreeColors, ...wplacePaidColors, ...noaplaceExtColors]
+        : geopixelsColors;
+    const toHex = (rgb) => rgbToHex(...rgb);
+    const taken = new Set([...addedColors.map(c => toHex(c.rgb)), ...baseColors.map(c => toHex(c.rgb))]);
+    const fresh = [];
+    extractedColors.forEach(rgb => {
+        const hex = toHex(rgb);
+        if (taken.has(hex)) return;
+        taken.add(hex);
+        fresh.push(rgb);
+    });
+    return fresh;
+}
+
 export class KMeansFeature {
     constructor() {
         this.pendingTask = null;
@@ -160,6 +178,9 @@ export class KMeansFeature {
             }
         });
 
+        // 프리셋이 "최적화 기반 색 추가 N색" 단계를 실행할 때 - 버튼을 누른 것과 같은 경로로 처리
+        eventBus.on('PRESET_KMEANS_ADD', ({ count }) => this.sendKmeansRequest(count));
+
         eventBus.on('LANGUAGE_CHANGED', () => {
             this.updateAddSliderLabel();
             if (!this.pendingTask) {
@@ -245,20 +266,9 @@ export class KMeansFeature {
         if (!supportsCustomColors(state.currentMode)) return;
         if (!state.addedColors) state.addedColors = [];
 
-        const baseColors = state.currentMode === 'uplace' ? uplaceColors
-            : state.currentMode === 'noaplace' ? [...wplaceFreeColors, ...wplacePaidColors, ...noaplaceExtColors]
-            : geopixelsColors;
-        let addedCount = 0;
-        extractedColors.forEach(rgb => {
-            const hex = this.rgbToHex(rgb);
-            const existsInCustom = state.addedColors.some(c => this.rgbToHex(c.rgb) === hex);
-            const existsInBase = baseColors.some(c => this.rgbToHex(c.rgb) === hex);
-
-            if (!existsInCustom && !existsInBase) {
-                state.addedColors.push({ id: Date.now() + Math.random(), rgb: rgb, count: 0 });
-                addedCount++;
-            }
-        });
+        const fresh = filterNewCustomColors(extractedColors, state.currentMode, state.addedColors);
+        fresh.forEach(rgb => state.addedColors.push({ id: Date.now() + Math.random(), rgb: rgb, count: 0 }));
+        const addedCount = fresh.length;
         
         console.log(`[트랙2: 추출완료] ${addedCount}개의 색상이 자동 추가되었습니다.`);
         eventBus.emit('PALETTE_UPDATED');

@@ -69,3 +69,36 @@ input[type="range"] {
     color: var(--text-sub);
     border: 1px solid var(--border-color);
 }
+/* 🌟 접었다 폈다 가능한 기능 패널 제목 (크기 조절 · 변환 옵션 · 레이어 · 스마트 색상 추출 · 팔레트 관리) */
+.section-collapse > .section-summary {
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+}
+.section-collapse > .section-summary::-webkit-details-marker {
+    display: none;
+}
+.section-collapse > .section-summary h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: margin 0.15s, padding 0.15s, border-color 0.15s;
+}
+.section-collapse > .section-summary h2::after {
+    content: '▾';
+    margin-left: auto;
+    font-size: 0.9em;
+    color: var(--text-sub);
+    transition: transform 0.2s;
+}
+.section-collapse > .section-summary:hover h2::after {
+    color: var(--accent-primary);
+}
+.section-collapse:not([open]) > .section-summary h2 {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom-color: transparent;
+}
+.section-collapse:not([open]) > .section-summary h2::after {
+    transform: rotate(-90deg);
+}

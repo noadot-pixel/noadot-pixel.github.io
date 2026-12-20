@@ -1,23 +1,119 @@
 // data/presets.js
-export const systemPresets = [
+// 기본 제공 프리셋 = 카테고리(폴더) 5개 × 크기/종류별 레퍼런스.
+//
+// 적용 순서 (features/12-presets/logic.js의 runPlan이 이 순서 그대로 실행):
+//   0) 이전에 프리셋이 자동으로 추가했던 색/레이어 정리 (사용자가 직접 넣은 건 그대로)
+//   1) 리사이징  2) 색상 및 톤  3) 셀 쉐이딩 / 디더링  4) 후처리   → 변환 완료까지 대기
+//   5) (색 추가가 가능한 팔레트만) 최적화 기반 색 추가 kmeansAdd색   → 다시 변환 완료까지 대기
+//   6) 외곽선 레이어 추가 - 잉크 색 = 등록된 색(기본 팔레트 + 추가 색) 중 R·G·B가 고르고 값이 가장 낮은 색
+//      (가장 어두운 무채색, 보통 검정), 불투명도 opacity%
+//
+// conversion에 적지 않은 변환 옵션은 전부 기본값(CONFIG.DEFAULTS)으로 되돌린다 ("나머진 기본값").
+// 팔레트 모드는 바꾸지 않는다 - recommend는 화면에 보여주는 추천 정보일 뿐이다.
+// 키 이름은 core/state.js의 state 키와 같다. algoModelA: 'ciede2000' = Wdot(D50), 'ciede2000-d65' = D65.
+
+const SIZE_PERCENTS = [30, 50, 80];
+
+const sizeVariants = (prefix, extra = {}) => SIZE_PERCENTS.map(p => ({
+    id: `${prefix}-${p}`,
+    label: { key: 'preset_variant_percent', params: { p } },
+    resize: { scaleMode: 'pixel', widthPercent: p },
+    ...extra
+}));
+
+export const PRESET_CATEGORIES = [
     {
-        id: "classic_default",
-        name: "Classic (Default)",
-        description: "모든 설정이 초기화된 기본 상태입니다.",
-        isSystem: true,
-        options: {
-            saturation: 100, brightness: 0, contrast: 0,
-            dithering: "none", ditheringIntensity: 0,
-            applyPattern: false, patternType: "bayer8x8", patternSize: 4,
-            applyGradient: false, gradientType: "bayer", gradientAngle: 0, gradientStrength: 100, gradientDitherSize: 1,
-            colorMethod: "oklab", pixelatedScaling: false,
-            celShading: {
-                apply: false, levels: 8, colorSpace: "oklab",
-                outline: false, outlineThreshold: 50, outlineColor: "#000000", randomSeed: 0
+        // 1번
+        id: 'quick-hq',
+        icon: '⚡',
+        nameKey: 'preset_cat_quick_hq',
+        descKey: 'preset_cat_desc_quick_hq',
+        recommend: ['wplace', '3place', 'noaplace', 'bplace'],
+        base: {
+            resize: { resizeMode: 'average' },
+            conversion: {
+                algoTrack: 'simple', algoModelA: 'ciede2000-d65', saturationSlider: 120,
+                celShadingApply: true, celShadingLevelsSlider: 128,
+                useDitherDenoise: true, ditherDenoiseStrength: 10
+            }
+        },
+        variants: sizeVariants('quick-hq')
+    },
+    {
+        // 2번
+        id: 'dither',
+        icon: '🌫️',
+        nameKey: 'preset_cat_dither',
+        descKey: 'preset_cat_desc_dither',
+        recommend: ['wplace', 'bplace', 'noaplace'],
+        base: {
+            resize: { resizeMode: 'average' },
+            conversion: {
+                algoTrack: 'simple', algoModelA: 'ciede2000',
+                useMicroDither: true, basicDitherType: 'atkinson', ditheringSlider: 90
+            }
+        },
+        variants: sizeVariants('dither')
+    },
+    {
+        // 3번 - 비율 단위(1:N)로 바꾸고 2·3·4·8배
+        id: 'pixel-art',
+        icon: '👾',
+        nameKey: 'preset_cat_pixel_art',
+        descKey: 'preset_cat_desc_pixel_art',
+        recommend: 'all',
+        base: {
+            resize: { resizeMode: 'center' },
+            conversion: {
+                algoTrack: 'simple', algoModelA: 'ciede2000-d65',
+                celShadingApply: true, celShadingLevelsSlider: 64
             },
-            mode: "geopixels", useWplaceInGeoMode: false,
-            disabledHexes: [], addedColors: [],
-            resize: { scaleMode: "ratio", exportScale: 1, upscale: 1 }
-        }
+            kmeansAdd: 64
+        },
+        cover: 1,
+        variants: [2, 3, 4, 8].map(n => ({
+            id: `pixel-art-x${n}`,
+            label: { key: 'preset_variant_ratio', params: { n } },
+            resize: { scaleMode: 'ratio', ratioDivisor: n }
+        }))
+    },
+    {
+        // 4번
+        id: 'highlight-layer',
+        icon: '✨',
+        nameKey: 'preset_cat_highlight_layer',
+        descKey: 'preset_cat_desc_highlight_layer',
+        recommend: 'all',
+        base: {
+            resize: { resizeMode: 'average' },
+            conversion: { algoTrack: 'simple', algoModelA: 'ciede2000-d65' },
+            kmeansAdd: 128,
+            outlineLayer: { opacity: 10 }
+        },
+        variants: sizeVariants('highlight-layer')
+    },
+    {
+        // 5번 - 디더링 2종 × 크기 3종
+        id: 'mono-dither-layer',
+        icon: '🎚️',
+        nameKey: 'preset_cat_mono_dither_layer',
+        descKey: 'preset_cat_desc_mono_dither_layer',
+        recommend: ['wplace', 'bplace', 'noaplace'],
+        base: {
+            resize: { resizeMode: 'average' },
+            conversion: { algoTrack: 'simple', algoModelA: 'ciede2000', useMicroDither: true },
+            kmeansAdd: 128,
+            outlineLayer: { opacity: 10 }
+        },
+        cover: 1,
+        variants: [
+            ['atkinson', 'Atkinson', 90],
+            ['bayer', 'Bayer', 60]
+        ].flatMap(([type, typeLabel, strength]) => SIZE_PERCENTS.map(p => ({
+            id: `mono-dither-layer-${type}-${p}`,
+            label: { key: 'preset_variant_dither_percent', params: { type: typeLabel, p } },
+            resize: { scaleMode: 'pixel', widthPercent: p },
+            conversion: { basicDitherType: type, ditheringSlider: strength }
+        })))
     }
 ];

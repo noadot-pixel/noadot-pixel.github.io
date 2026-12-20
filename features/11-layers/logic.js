@@ -6,7 +6,7 @@ import { state, t } from '../../core/state.js';
 import { LayersUI } from './ui.js';
 
 const MAX_LAYERS = 8;
-const OUTLINE_DEFAULTS = { threshold: 96, contrast: 30, brightness: 0, lineWeight: 0.25, inkHex: '#000000' };
+export const OUTLINE_DEFAULTS = { threshold: 96, contrast: 30, brightness: 0, lineWeight: 0.25, inkHex: '#000000' };
 const OUTLINE_DEBOUNCE_MS = 150;
 
 let layerIdSeq = 0;
@@ -104,6 +104,24 @@ export class LayersFeature {
         });
 
         eventBus.on('LANGUAGE_CHANGED', () => this.render());
+
+        // 🌟 [프리셋] 프리셋이 만든 레이어는 fromPreset 표시를 달아두고, 다른 프리셋을 적용할 때 그것만 정리한다
+        // (사용자가 직접 추가한 레이어는 건드리지 않음)
+        eventBus.on('PRESET_ADD_OUTLINE_LAYER', ({ inkHex, opacity }) => {
+            this.addOutlineLayer({ inkHex, opacity, fromPreset: true });
+        });
+        eventBus.on('PRESET_REMOVE_LAYERS', () => {
+            let removed = false;
+            for (let i = state.layers.length - 1; i >= 0; i--) {
+                const l = state.layers[i];
+                if (l.type === 'base' || !l.fromPreset) continue;
+                clearTimeout(this.outlineDebounceTimers.get(l.id));
+                this.outlineDebounceTimers.delete(l.id);
+                state.layers.splice(i, 1); // 배열을 갈아끼우지 않고 제자리에서 지운다 (다른 곳이 참조를 들고 있을 수 있음)
+                removed = true;
+            }
+            if (removed) this.emitChanged();
+        });
     }
 
     regenerateStaleOutlines(base) {
@@ -137,18 +155,24 @@ export class LayersFeature {
         this.outlineDebounceTimers.set(layer.id, timer);
     }
 
-    addOutlineLayer() {
-        if (!state.originalImageData || !state.latestConversionData) { alert(t('alert_layer_needs_image')); return; }
-        if (state.layers.length >= MAX_LAYERS) { alert(t('alert_layer_max')); return; }
+    // overrides: 프리셋이 부를 때만 넘긴다 ({ inkHex, opacity, fromPreset })
+    addOutlineLayer(overrides = {}) {
+        if (!state.originalImageData || !state.latestConversionData) { alert(t('alert_layer_needs_image')); return null; }
+        if (state.layers.length >= MAX_LAYERS) { alert(t('alert_layer_max')); return null; }
+
+        const params = { ...OUTLINE_DEFAULTS };
+        if (typeof overrides.inkHex === 'string' && /^#[0-9a-f]{6}$/i.test(overrides.inkHex)) params.inkHex = overrides.inkHex.toLowerCase();
+        const opacity = Number.isFinite(overrides.opacity) ? Math.max(0, Math.min(100, Math.round(overrides.opacity))) : 100;
 
         const layer = {
             id: nextLayerId('outline'),
             type: 'outline',
             name: t('layer_default_name_outline'),
             visible: true,
-            opacity: 100,
+            opacity,
             blendMode: 'normal',
-            params: { ...OUTLINE_DEFAULTS },
+            fromPreset: overrides.fromPreset === true,
+            params,
             imageData: null,
             sourceKey: null,
             pendingRequestId: null,
@@ -157,6 +181,7 @@ export class LayersFeature {
         state.layers.push(layer);
         this.emitChanged();
         this.requestOutline(layer);
+        return layer;
     }
 
     // 03-uploader/logic.js의 handleFile과 같은 디코딩 방식(objectURL -> Image -> 캔버스 -> ImageData).

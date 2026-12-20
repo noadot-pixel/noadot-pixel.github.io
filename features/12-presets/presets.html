@@ -1,0 +1,12 @@
+<!-- 🎛️ 프리셋 추천: 헤더의 ON/OFF가 켜져 있고 이미지가 올라와 있을 때만 보인다 -->
+<section id="preset-strip" class="preset-strip" hidden>
+    <div class="preset-strip-head">
+        <span class="preset-strip-title" data-i18n="sec_presets">프리셋 추천</span>
+        <span id="presetCrumb" class="preset-crumb"></span>
+        <small id="presetRecommend" class="preset-recommend-info"></small>
+        <small id="presetHint" class="preset-strip-hint"></small>
+        <small id="presetStatus" class="preset-status" aria-live="polite"></small>
+    </div>
+    <div id="presetCards" class="preset-cards" role="list"></div>
+    <input type="file" id="presetFileInput" accept=".json,application/json" hidden>
+</section>

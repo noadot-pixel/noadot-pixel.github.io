@@ -1,7 +1,7 @@
 // js/core/WorkerBridge.js
 import { eventBus } from './EventBus.js';
 import { state, hexToRgb } from './state.js';
-import { getPaletteOptionsFromState } from '../worker/palette-utils.js';
+import { buildConversionOptions } from './conversion-options.js';
 
 export class WorkerBridge {
     constructor() {
@@ -241,61 +241,7 @@ export class WorkerBridge {
 
         const message = {
             type: 'convert',
-            options: {
-                // 1. 색상 및 톤
-                colorMethod: state.colorMethodSelect ?? 'oklab',
-                saturation: state.saturationSlider ?? 100,
-                brightness: state.brightnessSlider ?? 0,
-                contrast: state.contrastSlider ?? 0,
-
-                useDitherDenoise: state.useDitherDenoise ?? false,
-                ditherDenoiseStrength: state.ditherDenoiseStrength ?? 50,
-                
-                // 2. 디더링 옵션
-                useMicroDither: String(state.useMicroDither) === 'true',
-                useMacroPattern: String(state.useMacroPattern) === 'true',
-                basicDitherType: state.basicDitherType || 'bayer',
-                bayerSize: 1,
-                ditheringIntensity: state.ditheringSlider ?? 50,
-                patternType: state.patternTypeSelect || 'grid',
-                patternSize: state.patternSizeSlider ?? 2,
-
-                patternMatrix: state.patternMatrix || null,
-                patternStrength: state.patternStrengthSlider ?? 10,
-
-                // 3. 포스트 프로세싱 (새로 연결할 옵션들 자리표시자)
-                usePixelioe: state.usePixelioe ?? false,
-                pixelioeStrength: state.pixelioeStrength ?? 50,
-                useSmoothing: state.useSmoothing ?? false,
-                smoothingLevel: state.smoothingLevel ?? 0,
-                // 🌟 최신 변수명으로 매칭하여 투명도 그라데이션 정상 작동!
-                useAlphaGradient: state.useAlphaGradient ?? false,
-                alphaGradientType: state.alphaGradientType ?? 'bayer',
-                alphaGradientAngle: state.alphaGradientAngle ?? 0,
-                alphaGradientSize: state.alphaGradientSize ?? 1,
-                alphaGradientStrength: state.alphaGradientStrength ?? 50,
-
-                useOrganicNoise: state.useOrganicNoise ?? false, //노이징 파트
-                organicNoiseStrength: state.organicNoiseStrength ?? 50,
-
-                // 🌟 [셀 쉐이딩] 팔레트 매칭 전에 원본 색 자체를 대표색 N개로 단순화하는 단계
-                celShading: {
-                    apply: state.celShadingApply ?? false,
-                    algorithm: state.celShadingAlgorithmSelect || 'kmeans',
-                    levels: state.celShadingLevelsSlider ?? 8,
-                    colorSpace: state.celShadingColorSpaceSelect || 'oklab',
-                    outline: state.celShadingOutline ?? false,
-                    outlineThreshold: state.celShadingOutlineThresholdSlider ?? 50,
-                    outlineColor: state.celShadingOutlineColorSelect || '#000000',
-                    seed: state.celShadingRandomSeed ?? 0
-                },
-
-                // 기타 시스템 설정 + 팔레트 관련 필드 (레이어 합성 스냅 단계와 반드시 같은 구성이어야 해서 공용 함수로 뽑음)
-                scaleWidth: state.resizeWidth,
-                scaleHeight: state.resizeHeight,
-                resizeMode: state.resizeMode || 'average',
-                ...getPaletteOptionsFromState(state)
-            }
+            options: buildConversionOptions(state)
         };
 
         if (needsImage) {

@@ -13,6 +13,8 @@ import { PaletteSelectorFeature } from './features/06-palettes/logic.js';
 import { KMeansFeature } from './features/07-kmeans/logic.js';
 import { CommentFeature } from './features/09-comments/logic.js';
 import { LayersFeature } from './features/11-layers/logic.js';
+import { PresetFeature } from './features/12-presets/logic.js';
+import { initCollapsibleSections } from './core/collapsible-sections.js';
 
 class NoaDotApp {
     constructor() {
@@ -40,6 +42,7 @@ class NoaDotApp {
 
         await ComponentLoader.load('slot-header', 'features/01-header/header.html');
         await ComponentLoader.load('slot-viewer', 'features/02-viewer/viewer.html');
+        await ComponentLoader.load('preset-strip-slot', 'features/12-presets/presets.html');
         await ComponentLoader.load('sub-slot-uploader', 'features/03-uploader/uploader.html');
         await ComponentLoader.load('sub-slot-resizer', 'features/04-resizer/resizer.html');
         
@@ -73,6 +76,12 @@ class NoaDotApp {
             this.engineOptions = new ConversionOptionsFeature();
             this.palettes = new PaletteSelectorFeature();
             this.comments = new CommentFeature();
+            // 프리셋은 맨 마지막에: 다른 기능들의 컨트롤·리스너가 다 준비된 뒤여야 하고, IMAGE_LOADED에서
+            // 리사이저의 원본 크기 초기화보다 늦게 돌아야 미뤄둔 프리셋 크기를 덮어쓸 수 있다
+            this.presets = new PresetFeature();
+
+            // 오른쪽 패널 기능 제목 접기/펼치기 상태 복원
+            initCollapsibleSections(document.getElementById('slot-sidebar'));
 
             setTimeout(() => { // 헤더 HTML이 완전히 로드된 직후에 버튼을 찾습니다
                 const themeBtn = document.getElementById('themeToggleBtn');

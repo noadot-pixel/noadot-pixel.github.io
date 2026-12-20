@@ -144,3 +144,28 @@
     color: var(--accent-primary);
     box-shadow: 0 2px 6px rgba(0,0,0,0.15);
 }
+/* 🎛️ 프리셋 추천 ON/OFF */
+.preset-recommend {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.preset-recommend-label {
+    font-size: 0.8em;
+    font-weight: 700;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    user-select: none;
+}
+/* 모바일: 버튼이 하나 늘어난 만큼 헤더 오른쪽을 촘촘하게, 로고는 줄바꿈 대신 말줄임 */
+@media (max-width: 768px), (max-aspect-ratio: 4/5) {
+    .preset-recommend-text { display: none; }
+    .preset-recommend { gap: 4px; }
+    .header-actions { gap: 6px; }
+    .header-actions .lang-switch label { padding: 3px 7px; font-size: 0.75em; }
+    .header-logo { min-width: 0; flex-shrink: 1; }
+    .header-logo h1 { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .header-actions { flex-shrink: 0; }
+    /* 그리드 칸이 헤더 내용 길이만큼 늘어나지 않게 해야 로고가 줄어든다 */
+    #slot-header { min-width: 0; }
+}
