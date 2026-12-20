@@ -1,10 +1,12 @@
 // js/features/05-color-engine/logic.js
 import { eventBus } from '../../core/EventBus.js';
-import { state, CONFIG, t, rgbToHex } from '../../core/state.js';
+import { state, CONFIG, t, rgbToHex, supportsCustomColors } from '../../core/state.js';
 import { ConversionOptionsUI } from './ui.js';
 import { geopixelsColors, wplaceFreeColors, wplacePaidColors, uplaceColors } from '../../data/palettes.js';
 import { extractExactKMeansPalette } from '../../worker/analysis.js';
 import { buildActivePalette, getPaletteOptionsFromState } from '../../worker/palette-utils.js';
+
+const CEL_SHADING_BASE_MAX_LEVELS = 256;
 
 export class ConversionOptionsFeature {
     constructor() {
@@ -259,22 +261,23 @@ export class ConversionOptionsFeature {
         }
     }
 
-    // 🌟 [신규] 셀 쉐이딩 "대표색 수" 슬라이더의 최대치를 "지금 실제로 매칭에 쓰이는 활성 팔레트
-    // 크기"에 맞춘다. 대표색을 활성 팔레트보다 많이 뽑아봤자 매칭 단계에서 어차피 같은 팔레트
-    // 색으로 뭉뚱그려지므로 의미가 없다. geopixels/Youplace처럼 커스텀 색상 추가・다른 사이트
-    // 팔레트 병합이 가능한 모드는 팔레트 크기가 수시로 바뀌므로, 그 변화에 맞춰 매번 다시 계산한다
-    // (worker/palette-utils.js의 buildActivePalette는 비활성화된 색(disabledHexes)까지 정확히
-    // 제외한 "진짜" 활성 팔레트 크기를 돌려준다 - 07-kmeans의 자체 집계보다 정확함).
+    // 🌟 셀 쉐이딩 "대표색 수" 슬라이더의 최대치. 모든 모드 공통으로 256까지 허용하고(프리셋에 저장한
+    // 값이 모드를 바꿔도 깎이지 않도록 고정된 기준), 색 추가가 가능한 모드(geopixels/Youplace/NoaPlace)만
+    // 활성 팔레트가 256을 넘으면 그 크기까지 상한을 넓힌다. buildActivePalette는 비활성화된 색까지
+    // 정확히 제외한 실제 활성 팔레트 크기를 돌려준다.
     updateCelShadingLevelsMax() {
         const slider = document.getElementById('celShadingLevelsSlider');
         if (!slider) return;
 
-        const paletteOptions = getPaletteOptionsFromState(state);
-        const activePaletteSize = buildActivePalette(paletteOptions).length;
-        const maxLevels = Math.max(2, activePaletteSize);
+        let maxLevels = CEL_SHADING_BASE_MAX_LEVELS;
+        if (supportsCustomColors(state.currentMode)) {
+            const activePaletteSize = buildActivePalette(getPaletteOptionsFromState(state)).length;
+            maxLevels = Math.max(CEL_SHADING_BASE_MAX_LEVELS, activePaletteSize);
+        }
 
+        // max를 줄이는 순간 브라우저가 slider.value를 먼저 깎아버리므로, 비교는 slider가 아니라 state로 한다
         slider.max = maxLevels;
-        if (parseInt(slider.value, 10) > maxLevels) {
+        if (parseInt(state.celShadingLevelsSlider, 10) > maxLevels) {
             slider.value = maxLevels;
             state.celShadingLevelsSlider = maxLevels;
             const label = document.getElementById('celShadingLevelsVal');
