@@ -133,6 +133,9 @@ export class ImageViewerFeature {
             }
         });
 
+        // 새 이미지가 들어오면 이전 이미지 기준으로 고정돼 있던 색상 팝업은 의미가 없으므로 닫는다
+        eventBus.on('IMAGE_LOADED', () => this.ui.hideColorPopup());
+
         eventBus.on('IMAGE_LOADED', (payload) => {
             if (!payload) return;
 
@@ -592,7 +595,7 @@ export class ImageViewerFeature {
             this.holdTimer = setTimeout(() => {
                 if (!this.hasDragged) {
                     this.isHoldInspecting = true;
-                    this.handlePixelHover(e);
+                    this.updateHoldInspect(e);
                 }
             }, 350);
         });
@@ -605,7 +608,8 @@ export class ImageViewerFeature {
                     this.hoverRafPending = true;
                     requestAnimationFrame(() => {
                         this.hoverRafPending = false;
-                        this.handlePixelHover(this.lastHoverEvent);
+                        if (this.isHoldInspecting) this.updateHoldInspect(this.lastHoverEvent);
+                        else if (this.isEyedropperActive) this.handlePixelHover(this.lastHoverEvent);
                     });
                 }
             }
@@ -632,7 +636,7 @@ export class ImageViewerFeature {
             }
             if (this.isHoldInspecting) {
                 this.isHoldInspecting = false;
-                this.handlePixelHover(null);
+                this.pinHoldInspect();
             }
         });
 
@@ -673,7 +677,7 @@ export class ImageViewerFeature {
                 this.holdTimerTouch = setTimeout(() => {
                     if (!this.hasDragged) {
                         this.isHoldInspecting = true;
-                        this.handlePixelHover({ clientX: touch.clientX, clientY: touch.clientY });
+                        this.updateHoldInspect({ clientX: touch.clientX, clientY: touch.clientY, isTouch: true });
                     }
                 }, 350);
             }
@@ -699,7 +703,7 @@ export class ImageViewerFeature {
             if (this.isHoldInspecting && e.touches.length === 1) {
                 e.preventDefault();
                 const touch = e.touches[0];
-                this.handlePixelHover({ clientX: touch.clientX, clientY: touch.clientY });
+                this.updateHoldInspect({ clientX: touch.clientX, clientY: touch.clientY, isTouch: true });
                 return;
             }
 
@@ -721,8 +725,18 @@ export class ImageViewerFeature {
             }
             if (this.isHoldInspecting && e.touches.length === 0) {
                 this.isHoldInspecting = false;
-                this.handlePixelHover(null);
+                this.pinHoldInspect();
             }
+        });
+
+        // 고정된 색상 팝업은 팝업 바깥을 누르거나 Esc를 누르면 닫는다 (캔버스를 다시 누르면 새로 고르기 시작)
+        document.addEventListener('pointerdown', (e) => {
+            if (this.ui.isColorPopupPinned() && !this.ui.colorPopup.contains(e.target)) {
+                this.ui.hideColorPopup();
+            }
+        }, true);
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') this.ui.hideColorPopup();
         });
         
         if (this.ui.centerBtn) {
@@ -1038,6 +1052,38 @@ export class ImageViewerFeature {
         if (!this._highlightBaseImageData || !this.ui.canvas) return;
         this.ui.canvas.getContext('2d').putImageData(this._highlightBaseImageData, 0, 0);
         this._highlightBaseImageData = null;
+    }
+
+    // 캔버스에 실제로 그려진 픽셀(레이어 합성 결과 포함)을 읽는다. 캔버스 밖이면 null
+    samplePixel(e) {
+        if (!e || !state.originalImageData || !this.ui.canvas) return null;
+        const rect = this.ui.canvas.getBoundingClientRect();
+        const x = Math.floor((e.clientX - rect.left) * (this.ui.canvas.width / rect.width));
+        const y = Math.floor((e.clientY - rect.top) * (this.ui.canvas.height / rect.height));
+        if (x < 0 || x >= this.ui.canvas.width || y < 0 || y >= this.ui.canvas.height) return null;
+
+        const p = this.ui.canvas.getContext('2d').getImageData(x, y, 1, 1).data;
+        const hex = rgbToHex(p[0], p[1], p[2]);
+        const counts = state.latestColorCounts || {};
+        return { x, y, r: p[0], g: p[1], b: p[2], hex, transparent: p[3] === 0, count: p[3] === 0 ? 0 : (counts[hex] || 0) };
+    }
+
+    // 꾹 누르는 동안: 팝업이 손가락/커서를 따라가며 그 자리 색을 보여준다
+    updateHoldInspect(e) {
+        const info = this.samplePixel(e);
+        this.holdInspectInfo = info;
+        if (!info) {
+            this.ui.hideColorPopup();
+            return;
+        }
+        this.ui.showColorPopup(info, e.clientX, e.clientY, { pinned: false, preferAbove: !!e.isTouch });
+    }
+
+    // 손을 뗀 순간: 마지막으로 가리킨 색으로 팝업을 고정해서 값 복사가 가능하게 한다
+    pinHoldInspect() {
+        if (this.holdInspectInfo) this.ui.pinColorPopup();
+        else this.ui.hideColorPopup();
+        this.holdInspectInfo = null;
     }
 
     handlePixelHover(e) {

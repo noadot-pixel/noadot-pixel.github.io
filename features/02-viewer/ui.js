@@ -33,6 +33,7 @@ export class ImageViewerUI {
         
         this.injectCanvasStyles();
         this.createPixelInfoBox();
+        this.createColorPopup();
 
         this.resetBtn = document.getElementById('btnResetAll');
         this.eyedropperBtn = document.getElementById('btnEyedropper');
@@ -63,6 +64,133 @@ export class ImageViewerUI {
             lineHeight: '1.5'
         });
         document.body.appendChild(this.pixelInfoBox);
+    }
+
+    // 🌟 [신규] 변환 이미지를 꾹 누르면 뜨는 색상 정보 팝업. 누르는 동안엔 손가락/커서를 따라가며
+    // 색을 고를 수 있고, 손을 떼면 그 자리에 고정되어 HEX/RGB 값을 복사할 수 있다.
+    createColorPopup() {
+        if (this.colorPopup) return;
+        const el = document.createElement('div');
+        el.className = 'pixel-color-popup';
+        el.innerHTML = `
+            <div class="pcp-header">
+                <span class="pcp-swatch"></span>
+                <span class="pcp-title"></span>
+                <button type="button" class="pcp-close">✕</button>
+            </div>
+            <div class="pcp-row">
+                <span class="pcp-label">HEX</span>
+                <code class="pcp-value" data-field="hex"></code>
+                <button type="button" class="pcp-copy" data-copy="hex"></button>
+            </div>
+            <div class="pcp-row">
+                <span class="pcp-label">RGB</span>
+                <code class="pcp-value" data-field="rgb"></code>
+                <button type="button" class="pcp-copy" data-copy="rgb"></button>
+            </div>
+            <div class="pcp-meta"></div>
+            <div class="pcp-hint"></div>
+        `;
+        document.body.appendChild(el);
+        this.colorPopup = el;
+        this.colorPopupData = null;
+
+        el.addEventListener('click', async (e) => {
+            if (e.target.closest('.pcp-close')) {
+                this.hideColorPopup();
+                return;
+            }
+            const copyBtn = e.target.closest('.pcp-copy');
+            if (!copyBtn || !this.colorPopupData) return;
+
+            const text = copyBtn.dataset.copy === 'rgb' ? this.colorPopupData.rgbText : this.colorPopupData.hex;
+            const ok = await this.copyText(text);
+            copyBtn.textContent = ok ? t('msg_copied') : '✕';
+            copyBtn.classList.toggle('is-copied', ok);
+            clearTimeout(copyBtn._resetTimer);
+            copyBtn._resetTimer = setTimeout(() => {
+                copyBtn.textContent = t('btn_copy');
+                copyBtn.classList.remove('is-copied');
+            }, 1200);
+        });
+    }
+
+    async copyText(text) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch {
+            // http 등 보안 컨텍스트가 아니면 Clipboard API가 없으므로 구식 방법으로 대체
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            let ok = false;
+            try { ok = document.execCommand('copy'); } catch { ok = false; }
+            ta.remove();
+            return ok;
+        }
+    }
+
+    // info: { x, y, r, g, b, hex, transparent, count } / pinned: 손을 뗀 뒤 고정 상태인지
+    showColorPopup(info, clientX, clientY, { pinned = false, preferAbove = false } = {}) {
+        const el = this.colorPopup;
+        if (!el) return;
+
+        const rgbText = `${info.r}, ${info.g}, ${info.b}`;
+        this.colorPopupData = { hex: info.hex, rgbText };
+
+        el.querySelector('.pcp-swatch').style.backgroundColor = info.transparent ? 'transparent' : info.hex;
+        el.querySelector('.pcp-title').textContent = info.transparent ? t('label_transparent_pixel') : info.hex;
+        el.querySelector('[data-field="hex"]').textContent = info.hex;
+        el.querySelector('[data-field="rgb"]').textContent = rgbText;
+        el.querySelectorAll('.pcp-copy').forEach(btn => {
+            if (!btn.classList.contains('is-copied')) btn.textContent = t('btn_copy');
+        });
+
+        let meta = `${t('label_pixel_pos')} ${info.x}, ${info.y}`;
+        if (info.count > 0) meta += ` · ${t('label_pixel_usage')} ${info.count.toLocaleString()}px`;
+        el.querySelector('.pcp-meta').textContent = meta;
+        el.querySelector('.pcp-hint').textContent = t('hint_release_to_pin');
+
+        el.classList.toggle('is-transparent', !!info.transparent);
+        el.classList.toggle('is-pinned', pinned);
+        el.classList.add('is-visible');
+        this.positionColorPopup(clientX, clientY, preferAbove);
+    }
+
+    pinColorPopup() {
+        if (this.colorPopup) this.colorPopup.classList.add('is-pinned');
+    }
+
+    hideColorPopup() {
+        if (!this.colorPopup) return;
+        this.colorPopup.classList.remove('is-visible', 'is-pinned');
+        this.colorPopupData = null;
+    }
+
+    isColorPopupPinned() {
+        return !!this.colorPopup && this.colorPopup.classList.contains('is-pinned');
+    }
+
+    // 손가락/커서에 가리지 않게 옆에 띄우되, 화면 밖으로 나가면 반대쪽으로 뒤집고 끝에 붙인다
+    positionColorPopup(clientX, clientY, preferAbove) {
+        const el = this.colorPopup;
+        const margin = 8, offset = 18;
+        const w = el.offsetWidth, h = el.offsetHeight;
+        const vw = window.innerWidth, vh = window.innerHeight;
+
+        let left = clientX + offset;
+        if (left + w + margin > vw) left = clientX - offset - w;
+
+        let top = preferAbove ? clientY - offset - h : clientY + offset;
+        if (preferAbove && top < margin) top = clientY + offset;
+        if (!preferAbove && top + h + margin > vh) top = clientY - offset - h;
+
+        el.style.left = Math.max(margin, Math.min(left, vw - w - margin)) + 'px';
+        el.style.top = Math.max(margin, Math.min(top, vh - h - margin)) + 'px';
     }
 
     toggleImageSmoothing(isSharp) {

@@ -403,3 +403,113 @@
 }
 .dl-btn:hover { background: linear-gradient(145deg, #41a4e6, #3498db); }
 .dl-btn:active { transform: scale(0.95); }
+/* ==========================================
+   🌟 변환 이미지 꾹 누르기 → 색상 정보 팝업
+   누르는 동안엔 커서를 따라다니며 클릭을 받지 않고(pointer-events: none),
+   손을 떼서 고정되면(is-pinned) 버튼을 누를 수 있다.
+========================================== */
+.pixel-color-popup {
+    position: fixed;
+    display: none;
+    z-index: 10002;
+    min-width: 210px;
+    padding: 12px 14px;
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    font-size: 13px;
+    pointer-events: none;
+    user-select: none;
+}
+.pixel-color-popup.is-visible { display: block; }
+.pixel-color-popup.is-pinned { pointer-events: auto; }
+
+.pcp-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.pcp-swatch {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    background-image: none;
+}
+.pixel-color-popup.is-transparent .pcp-swatch {
+    background-image: repeating-conic-gradient(#999 0% 25%, #fff 0% 50%);
+    background-size: 10px 10px;
+}
+.pcp-title {
+    flex: 1;
+    font-weight: bold;
+    font-family: Consolas, monospace;
+    font-size: 1.05em;
+}
+.pcp-close {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    font-size: 14px;
+    cursor: pointer;
+    padding: 2px 4px;
+    visibility: hidden;
+}
+.pixel-color-popup.is-pinned .pcp-close { visibility: visible; }
+
+.pcp-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+.pcp-label {
+    width: 32px;
+    flex-shrink: 0;
+    color: var(--text-secondary);
+    font-size: 0.85em;
+}
+.pcp-value {
+    flex: 1;
+    font-family: Consolas, monospace;
+    background: var(--bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    padding: 3px 6px;
+    user-select: text;
+}
+.pcp-copy {
+    min-width: 52px;
+    padding: 4px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-color);
+    color: var(--text-primary);
+    font-size: 0.8em;
+    cursor: pointer;
+    opacity: 0.45;
+}
+.pixel-color-popup.is-pinned .pcp-copy { opacity: 1; }
+.pcp-copy:hover { border-color: var(--accent-primary); }
+.pcp-copy.is-copied {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: #111;
+}
+.pixel-color-popup.is-transparent .pcp-row { display: none; }
+
+.pcp-meta {
+    margin-top: 8px;
+    color: var(--text-secondary);
+    font-size: 0.8em;
+}
+.pcp-hint {
+    margin-top: 4px;
+    color: var(--accent-primary);
+    font-size: 0.75em;
+}
+.pixel-color-popup.is-pinned .pcp-hint { display: none; }

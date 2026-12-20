@@ -30,6 +30,12 @@ export const translations = {
         "btn_wplace_link_apply": "🔗 적용",
         "alert_invalid_wplace_link": "링크에서 좌표(lat, lng)를 찾지 못했습니다. wplace.live의 '공유(Share)' 버튼으로 만든 링크인지 확인해주세요.",
         "alert_layers_updating": "외곽선 레이어를 생성하는 중입니다. 완료된 후 다시 다운로드해주세요.",
+        "btn_copy": "복사",
+        "msg_copied": "복사됨!",
+        "label_pixel_pos": "위치",
+        "label_pixel_usage": "사용량",
+        "label_transparent_pixel": "투명 픽셀",
+        "hint_release_to_pin": "손을 떼면 고정되고, 값을 복사할 수 있어요",
 
         // 🌟 [레이어 기능]
         "sec_layers": "4. 레이어",
@@ -330,6 +336,12 @@ export const translations = {
         "btn_wplace_link_apply": "🔗 Apply",
         "alert_invalid_wplace_link": "Couldn't find coordinates (lat, lng) in that link. Make sure it's a link from wplace.live's 'Share' button.",
         "alert_layers_updating": "The outline layer is still being generated. Please try downloading again once it's done.",
+        "btn_copy": "Copy",
+        "msg_copied": "Copied!",
+        "label_pixel_pos": "Pos",
+        "label_pixel_usage": "Used",
+        "label_transparent_pixel": "Transparent",
+        "hint_release_to_pin": "Release to pin it and copy values",
 
         // 🌟 [Layers feature]
         "sec_layers": "4. Layers",
