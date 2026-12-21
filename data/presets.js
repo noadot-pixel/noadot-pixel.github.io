@@ -9,6 +9,9 @@
 //      = 리사이징 다음 색 추가, 셀 쉐이딩이 있으면 셀 쉐이딩 다음 색 추가
 //   6) 외곽선 레이어 추가 - 잉크 색 = 등록된 색(기본 팔레트 + 추가 색) 중 R·G·B가 고르고 값이 가장 낮은 색
 //      (가장 어두운 무채색, 보통 검정), 불투명도 opacity%
+//   7) focus: 적용이 끝나면 사용자가 가장 먼저 만져볼 기능 하나로 시선을 옮긴다 (패널 펼침 + 강조).
+//      값은 features/12-presets/logic.js의 FOCUS_TARGETS id. 'kmeans'면 5)의 색들을 "스마트 색상 추출"
+//      슬라이더에 연결해서, 슬라이더를 올리고 내리며 색 수를 바로 조절할 수 있게 한다.
 //
 // conversion에 적지 않은 변환 옵션은 전부 기본값(CONFIG.DEFAULTS)으로 되돌린다 ("나머진 기본값").
 // 팔레트 모드는 바꾸지 않는다 - recommend는 화면에 보여주는 추천 정보일 뿐이다.
@@ -38,7 +41,8 @@ export const PRESET_CATEGORIES = [
                 celShadingApply: true, celShadingLevelsSlider: 128,
                 useDitherDenoise: true, ditherDenoiseStrength: 10
             },
-            kmeansAdd: 128
+            kmeansAdd: 128,
+            focus: 'celLevels'
         },
         variants: sizeVariants('quick-hq')
     },
@@ -54,7 +58,8 @@ export const PRESET_CATEGORIES = [
             conversion: {
                 algoTrack: 'simple', algoModelA: 'ciede2000',
                 useMicroDither: true, basicDitherType: 'atkinson', ditheringSlider: 90
-            }
+            },
+            focus: 'dither'
         },
         variants: sizeVariants('dither')
     },
@@ -71,7 +76,8 @@ export const PRESET_CATEGORIES = [
                 algoTrack: 'simple', algoModelA: 'ciede2000-d65',
                 celShadingApply: true, celShadingLevelsSlider: 64
             },
-            kmeansAdd: 128
+            kmeansAdd: 128, // 셀 쉐이딩 64를 거친 이미지라 실제로는 최대 64색 - 색을 적게 쓰는 게 의도
+            focus: 'kmeans'
         },
         cover: 1,
         variants: [2, 3, 4, 8].map(n => ({
@@ -91,7 +97,8 @@ export const PRESET_CATEGORIES = [
             resize: { resizeMode: 'average' },
             conversion: { algoTrack: 'simple', algoModelA: 'ciede2000-d65' },
             kmeansAdd: 128,
-            outlineLayer: { opacity: 30 }
+            outlineLayer: { opacity: 30 },
+            focus: 'layerOpacity'
         },
         variants: sizeVariants('highlight-layer')
     },
@@ -106,7 +113,8 @@ export const PRESET_CATEGORIES = [
             resize: { resizeMode: 'average' },
             conversion: { algoTrack: 'simple', algoModelA: 'ciede2000', useMicroDither: true },
             kmeansAdd: 128,
-            outlineLayer: { opacity: 30 }
+            outlineLayer: { opacity: 30 },
+            focus: 'layerOpacity'
         },
         cover: 1,
         variants: [

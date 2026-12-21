@@ -17,6 +17,7 @@ import { buildActivePalette, createPaletteSnapper, getPaletteOptionsFromState } 
 import { smartResize } from '../../worker/smart-resizer.js';
 import { filterNewCustomColors } from '../07-kmeans/logic.js';
 import { OUTLINE_DEFAULTS } from '../11-layers/logic.js';
+import { highlightControl } from '../../core/attention.js';
 import { PRESET_CATEGORIES } from '../../data/presets.js';
 
 const STORAGE_KEY = 'noadot-user-presets';
@@ -74,6 +75,28 @@ const CONVERSION_CONTROLS = [
     { key: 'celShadingApply', id: 'celShadingApply', kind: 'checkbox' }
 ];
 
+// 🌟 프리셋 포커스 대상: 프리셋마다 "적용 후 사용자가 가장 먼저 만져볼 기능" 딱 하나.
+// 적용이 끝나면 그 컨트롤로 시선을 옮긴다 (패널 펼침 + 강조 애니메이션, 모바일은 해당 탭 반짝임).
+// - control: 강조할 입력 id (함수면 지금 상태에 맞는 id를 고른다)
+// - usable(): 지금 설정에서 이 기능이 실제로 쓰이는지 (내 프리셋 저장 시 고를 수 있는 목록 + 적용 시 확인)
+// - builtinOnly: 기본 프리셋만 가능 (레이어는 내 프리셋에 저장되지 않는다)
+const isOn = (v) => v === true || v === 'true';
+export const FOCUS_TARGETS = [
+    { id: 'none' },
+    { id: 'kmeans', usable: () => supportsCustomColors(state.currentMode) },
+    { id: 'layerOpacity', builtinOnly: true },
+    { id: 'celLevels', control: 'celShadingLevelsSlider', usable: () => isOn(state.celShadingApply) },
+    { id: 'dither', control: 'ditheringSlider', usable: () => isOn(state.useMicroDither) },
+    { id: 'denoise', control: 'ditherDenoiseStrengthSlider', usable: () => isOn(state.useDitherDenoise) },
+    { id: 'saturation', control: 'saturationSlider' },
+    { id: 'brightness', control: 'brightnessSlider' },
+    { id: 'contrast', control: 'contrastSlider' },
+    { id: 'size', control: () => (state.scaleMode === 'ratio' ? 'scaleSlider' : 'pixelWidthSlider') }
+];
+const FOCUS_IDS = FOCUS_TARGETS.map(f => f.id);
+const focusTarget = (id) => FOCUS_TARGETS.find(f => f.id === id) || FOCUS_TARGETS[0];
+const validFocus = (id) => (typeof id === 'string' && FOCUS_IDS.includes(id) ? id : 'none');
+
 const fire = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true }));
 const isPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const newId = () => 'user:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -124,7 +147,10 @@ function pickSettings(settings) {
     if (!isPlainObject(settings)) return null;
     const out = {};
     ['conversion', 'resize', 'palette'].forEach(k => { if (isPlainObject(settings[k])) out[k] = settings[k]; });
-    return Object.keys(out).length ? out : null;
+    if (!Object.keys(out).length) return null;
+    const focus = validFocus(settings.focus);
+    if (focus !== 'none' && !focusTarget(focus).builtinOnly) out.focus = focus;
+    return out;
 }
 
 // 썸네일용: 프리셋의 변환 옵션을 "적용했을 때 state에 들어갈 값"으로 정리한다
@@ -221,6 +247,7 @@ function buildBuiltinPlans() {
                 conversion: { ...defaultConversion(), ...(cat.base.conversion || {}), ...(v.conversion || {}) },
                 resize: { ...(cat.base.resize || {}), ...(v.resize || {}) },
                 kmeansAdd: v.kmeansAdd ?? cat.base.kmeansAdd ?? 0,
+                focus: validFocus(v.focus ?? cat.base.focus),
                 outlineLayer: v.outlineLayer ?? cat.base.outlineLayer ?? null
             });
         });
@@ -602,6 +629,7 @@ export class PresetFeature {
             if (n > 0) pal += ` · ${t('preset_part_custom_colors', { count: n })}`;
             parts.push(pal);
         }
+        if (s.focus && s.focus !== 'none') parts.push(`${t('label_preset_focus_short')} ${t(`focus_target_${s.focus}`)}`);
         return parts.join(' / ');
     }
 
@@ -657,7 +685,8 @@ export class PresetFeature {
                 // 색은 리사이즈 → 색상·톤 → (켜져 있으면) 셀 쉐이딩까지 거친 이미지에서 뽑는다
                 const fromCel = state.celShadingApply === true || state.celShadingApply === 'true';
                 this.flashStatus(t(fromCel ? 'msg_preset_step_kmeans_cel' : 'msg_preset_step_kmeans', { step, total, count: plan.kmeansAdd }), true);
-                await this.addOptimizedColors(plan.kmeansAdd);
+                // 포커스가 색 추가면 뽑은 색을 스마트 색상 추출 슬라이더에 연결한다 (슬라이더로 바로 늘리고 줄이기)
+                await this.addOptimizedColors(plan.kmeansAdd, plan.focus === 'kmeans');
             }
 
             if (plan.outlineLayer) {
@@ -669,11 +698,11 @@ export class PresetFeature {
             }
 
             this.setActive(plan.id);
+            // 사용자가 바로 손댈 조절값(프리셋의 포커스 대상)으로 시선을 옮긴다
+            const focusHint = this.applyFocus(plan.focus, layerId);
             this.flashStatus(t('msg_preset_applied', { name })
                 + (kmeansSkipped ? t('msg_preset_kmeans_skipped') : '')
-                + (layerId ? t('msg_preset_layer_hint') : ''));
-            // 레이어 불투명도 조절값으로 시선을 옮긴다 (레이어 패널을 펼치고 슬라이더에 focus + 강조 애니메이션)
-            if (layerId) eventBus.emit('LAYER_ATTENTION', { layerId, control: 'opacity' });
+                + focusHint);
         } catch (err) {
             console.error('[프리셋] 적용 실패:', err);
             this.flashStatus(t('msg_preset_failed', { name }));
@@ -683,9 +712,30 @@ export class PresetFeature {
         }
     }
 
+    // 포커스 대상 강조. 상태줄에 덧붙일 안내 문구를 돌려준다 (그 기능을 지금 쓸 수 없으면 빈 문자열)
+    applyFocus(focusId, layerId) {
+        const target = focusTarget(focusId);
+        if (target.id === 'none') return '';
+        if (target.id === 'layerOpacity') {
+            if (!layerId) return '';
+            eventBus.emit('LAYER_ATTENTION', { layerId, control: 'opacity' });
+            return t('msg_preset_layer_hint');
+        }
+        if (target.usable && !target.usable()) return '';
+        if (target.id === 'kmeans') {
+            eventBus.emit('KMEANS_ATTENTION');
+            return t('msg_preset_color_hint');
+        }
+        const controlId = typeof target.control === 'function' ? target.control() : target.control;
+        const label = t(`focus_target_${target.id}`);
+        if (!highlightControl(document.getElementById(controlId), t('hint_focus_attention', { name: label }))) return '';
+        return t('msg_preset_focus_hint', { name: label });
+    }
+
     // 다른 프리셋이 자동으로 추가했던 색과 레이어만 걷어낸다 (사용자가 직접 넣은 건 그대로)
     clearPresetArtifacts() {
         eventBus.emit('PRESET_REMOVE_LAYERS');
+        eventBus.emit('PRESET_ARTIFACTS_CLEARED'); // 프리셋에 연결돼 있던 색 추출 슬라이더 연동도 푼다
         const colors = state.addedColors || [];
         if (colors.some(c => c.fromPreset)) {
             state.addedColors = colors.filter(c => !c.fromPreset);
@@ -733,7 +783,8 @@ export class PresetFeature {
     }
 
     // K-Means 기능의 "최적화된 추천 색상을 커스텀에 추가"와 같은 경로. 새로 들어온 색에는 fromPreset 표시를 단다.
-    async addOptimizedColors(count) {
+    // linkSlider: 추가한 색을 스마트 색상 추출 슬라이더에 연결 (이후 슬라이더로 늘리고 줄일 수 있게)
+    async addOptimizedColors(count, linkSlider = false) {
         const before = new Set((state.addedColors || []).map(colorHex));
         // 요청 id로 내 요청의 결과만 기다린다 (그사이 슬라이더 연동 추출이 끼어들어도 헷갈리지 않게)
         const requestId = `preset-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -743,7 +794,7 @@ export class PresetFeature {
         const extracted = Promise.race([this.waitForEvent('KMEANS_EXTRACTION_COMPLETE', KMEANS_TIMEOUT_MS, mine), failed]);
         const converted = this.waitForConversion();
         converted.catch(() => {}); // 추출 단계에서 먼저 실패하면 이 대기는 버려진다 (처리 안 된 거부 경고 방지)
-        eventBus.emit('PRESET_KMEANS_ADD', { count, usePipeline: true, requestId });
+        eventBus.emit('PRESET_KMEANS_ADD', { count, usePipeline: true, requestId, linkSlider });
         await extracted;
         (state.addedColors || []).forEach(c => { if (!before.has(colorHex(c))) c.fromPreset = true; });
         await converted; // 추가된 색으로 다시 변환된 결과까지
@@ -999,7 +1050,8 @@ export class PresetFeature {
         const r = {
             resizeMode: state.resizeMode || 'average',
             scaleMode: state.scaleMode === 'ratio' ? 'ratio' : 'pixel',
-            exportScale: Number(state.exportScale) || 1
+            exportScale: Number(state.exportScale) || 1,
+            exportUploadSafe: !!state.exportUploadSafe
         };
         if (r.scaleMode === 'ratio') {
             const divisor = parseInt(document.getElementById('scaleSlider')?.value, 10);
@@ -1100,6 +1152,7 @@ export class PresetFeature {
         }
         if (r.scaleMode === 'pixel' || r.scaleMode === 'ratio') this.setControl('scaleModeSelect', 'select', r.scaleMode);
         if (r.exportScale !== undefined) this.setControl('exportScaleSlider', 'range', r.exportScale);
+        if (r.exportUploadSafe !== undefined) this.setControl('chkUploadSafe', 'checkbox', r.exportUploadSafe);
 
         if (!state.originalImageData) return; // 프리셋 구역은 이미지가 있을 때만 보이므로 보통은 안 걸린다
         if (r.scaleMode === 'ratio' && r.ratioDivisor) {
@@ -1120,16 +1173,21 @@ export class PresetFeature {
     }
 
     // ── 내 프리셋 관리 ──
-    saveCurrent() {
-        const input = prompt(t('prompt_preset_name'), `${t('preset_default_name')} ${this.userPresets.length + 1}`);
-        if (input === null) return;
-        const name = input.trim().slice(0, 40);
+    async saveCurrent() {
+        const active = this.activeId ? this.getPlan(this.activeId) : null;
+        const answer = await this.askSaveDetails(
+            active && !active.builtin ? active.name : `${t('preset_default_name')} ${this.userPresets.length + 1}`,
+            active ? validFocus(active.focus) : 'none'
+        );
+        if (!answer) return;
+        const name = answer.name.trim().slice(0, 40);
         if (!name) return;
 
         const existing = this.userPresets.find(p => p.name === name);
         if (existing && !confirm(t('confirm_preset_overwrite', { name }))) return;
 
         const settings = this.captureSettings();
+        if (answer.focus !== 'none') settings.focus = answer.focus;
         let id;
         if (existing) {
             existing.settings = settings;
@@ -1145,6 +1203,86 @@ export class PresetFeature {
         this.openFolder = USER_FOLDER; // 저장한 걸 바로 볼 수 있게 내 프리셋 폴더를 연다
         this.render();
         this.scheduleThumbRefresh(0);
+    }
+
+    // 저장 창: 이름 + 포커스 대상(딱 하나). 지금 설정에서 꺼져 있는 기능은 고를 수 없게 비활성화.
+    askSaveDetails(defaultName, defaultFocus) {
+        return new Promise(resolve => {
+            const dialog = document.createElement('dialog');
+            dialog.className = 'preset-save-dialog';
+            const form = document.createElement('form');
+            form.method = 'dialog';
+
+            const title = document.createElement('h3');
+            title.textContent = t('btn_preset_save_card');
+
+            const nameLabel = document.createElement('label');
+            nameLabel.className = 'preset-save-name';
+            const nameText = document.createElement('span');
+            nameText.textContent = t('prompt_preset_name');
+            const nameInput = document.createElement('input');
+            nameInput.type = 'text';
+            nameInput.maxLength = 40;
+            nameInput.required = true;
+            nameInput.value = defaultName;
+            nameLabel.append(nameText, nameInput);
+
+            const fieldset = document.createElement('fieldset');
+            fieldset.className = 'preset-save-focus';
+            const legend = document.createElement('legend');
+            legend.textContent = t('label_preset_focus');
+            const desc = document.createElement('small');
+            desc.textContent = t('desc_preset_focus');
+            const grid = document.createElement('div');
+            grid.className = 'preset-save-focus-grid';
+            const usableNow = (f) => !f.usable || f.usable();
+            const initial = FOCUS_TARGETS.some(f => f.id === defaultFocus && !f.builtinOnly && usableNow(f)) ? defaultFocus : 'none';
+            FOCUS_TARGETS.filter(f => !f.builtinOnly).forEach(f => {
+                const row = document.createElement('label');
+                row.className = 'preset-save-focus-option';
+                const radio = document.createElement('input');
+                radio.type = 'radio';
+                radio.name = 'presetFocus';
+                radio.value = f.id;
+                radio.checked = f.id === initial;
+                radio.disabled = !usableNow(f);
+                const text = document.createElement('span');
+                text.textContent = t(`focus_target_${f.id}`) + (radio.disabled ? ` ${t('focus_target_off')}` : '');
+                row.append(radio, text);
+                if (radio.disabled) row.classList.add('is-disabled');
+                grid.appendChild(row);
+            });
+            fieldset.append(legend, desc, grid);
+
+            const actions = document.createElement('div');
+            actions.className = 'preset-save-actions';
+            const cancel = document.createElement('button');
+            cancel.type = 'button';
+            cancel.className = 'preset-save-cancel';
+            cancel.textContent = t('btn_cancel');
+            const ok = document.createElement('button');
+            ok.type = 'submit';
+            ok.className = 'preset-save-ok';
+            ok.textContent = t('btn_save_generic');
+            actions.append(cancel, ok);
+
+            form.append(title, nameLabel, fieldset, actions);
+            dialog.appendChild(form);
+            document.body.appendChild(dialog);
+
+            let result = null;
+            cancel.addEventListener('click', () => dialog.close());
+            form.addEventListener('submit', () => {
+                const picked = form.querySelector('input[name="presetFocus"]:checked');
+                result = { name: nameInput.value, focus: validFocus(picked?.value) };
+            });
+            dialog.addEventListener('close', () => {
+                dialog.remove();
+                resolve(result);
+            });
+            dialog.showModal();
+            nameInput.select();
+        });
     }
 
     deletePreset(id) {

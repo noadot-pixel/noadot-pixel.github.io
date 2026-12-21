@@ -116,6 +116,7 @@ export const CONFIG = {
 export const state = {
     sessionPresets: [], 
     exportScale: 1, 
+    exportUploadSafe: false, // 🌟 출력 배율 2x 이상일 때 "업로드용 화질 보존" 체크박스
     isApplyingPreset: false,
     
     language: localStorage.getItem('noadot_language') || 'ko',

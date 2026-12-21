@@ -392,3 +392,101 @@
     .preset-action-label { font-size: 0.6rem; }
     .preset-tool-btn { width: 22px; height: 22px; font-size: 0.7rem; }
 }
+
+/* ── 내 프리셋 저장 창 (이름 + 포커스 기능 하나) ── */
+.preset-save-dialog {
+    width: min(460px, calc(100vw - 32px));
+    margin: auto; /* reset.css가 margin을 0으로 지워서, 모달 가운데 정렬을 되살린다 */
+    padding: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--bg-panel);
+    color: var(--text-main);
+    box-shadow: var(--shadow-lg);
+}
+.preset-save-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.5);
+}
+.preset-save-dialog form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px;
+}
+.preset-save-dialog h3 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+.preset-save-name {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: var(--text-sub);
+}
+.preset-save-name input {
+    padding: 8px 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-surface);
+    color: var(--text-main);
+    font-size: 0.95rem;
+}
+.preset-save-focus {
+    margin: 0;
+    padding: 10px 12px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+}
+.preset-save-focus legend {
+    padding: 0 4px;
+    font-weight: 700;
+    font-size: 0.9rem;
+}
+.preset-save-focus small {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--text-sub);
+    font-size: 0.78rem;
+    line-height: 1.4;
+}
+.preset-save-focus-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 10px;
+}
+.preset-save-focus-option {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 2px;
+    font-size: 0.85rem;
+    cursor: pointer;
+}
+.preset-save-focus-option input { accent-color: var(--accent-primary); }
+.preset-save-focus-option.is-disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+.preset-save-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+.preset-save-actions button {
+    padding: 7px 16px;
+    border-radius: 8px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-surface);
+    color: var(--text-main);
+    font-weight: 600;
+    cursor: pointer;
+}
+.preset-save-actions .preset-save-ok {
+    border-color: var(--accent-primary);
+    background: var(--accent-primary);
+    color: #1e1e2e;
+}
+@media (max-width: 480px) {
+    .preset-save-focus-grid { grid-template-columns: 1fr; }
+}

@@ -1,6 +1,7 @@
 // js/features/07-kmeans/logic.js
 import { eventBus } from '../../core/EventBus.js';
 import { state, t, rgbToHex, supportsCustomColors } from '../../core/state.js';
+import { ATTENTION_MS, isMobileLayout, pulseNavButton, revealAndFocus } from '../../core/attention.js';
 import { geopixelsColors, uplaceColors, wplaceFreeColors, wplacePaidColors, noaplaceExtColors } from '../../data/palettes.js';
 
 // 🌟 '커스텀 색상 자동 추출' 슬라이더(addSlider) = "자동 추출 색을 팔레트에 몇 개 둘지"의 목표치.
@@ -46,6 +47,11 @@ export class KMeansFeature {
         this.colorBasis = 256; // 이미지가 아직 없을 때의 기본 상한
         this.imageBuckets = null; // 원본 이미지가 실제로 쓴 양자화 색상 버킷 집합
         this.liveMethod = null; // 'kmeans' | 'usage' - 버튼을 한 번 누른 뒤부터 슬라이더와 연동
+        this.presetLinked = false; // 픽셀 아트 프리셋이 넣은 색에 연결된 상태 (그 색들은 다음 프리셋 때 함께 정리)
+        this.liveUsePipeline = false; // 프리셋 연동 중엔 프리셋과 같이 셀 쉐이딩까지 거친 이미지에서 뽑는다
+        this.exhausted = false; // 마지막 추출에서 목표만큼 못 뽑음 = 이 이미지에서 더 뽑을 색이 없음
+        this.linkedCeiling = 0; // 프리셋 연동 중 슬라이더 100%에 해당하는 색 수 (프리셋이 뽑아낸 색 수)
+        this.carryCeiling = 0; // 프리셋 연동을 직접 조작으로 넘겨받을 때 있던 색 수 - 100%가 그보다 작아 색이 빠지는 걸 막음
         this.requests = new Map(); // requestId -> 결과 처리 함수
         this.requestSeq = 0;
         this.syncing = false; // 슬라이더 맞추기 진행 중 (K-Means 결과 대기)
@@ -82,11 +88,19 @@ export class KMeansFeature {
         return this.rawToPercent(parseInt(this.addSlider.value, 10));
     }
 
+    // 슬라이더 100%가 가리키는 색 수. 보통은 원본 색 다양성, 픽셀 아트 프리셋 연동 중에는 프리셋이 뽑아낸 색 수
+    // (셀 쉐이딩을 거친 이미지라 그 이상은 뽑을 색이 없다 - 슬라이더 전체 폭을 0~그 수에 써서 세밀하게 조절)
+    getCountBasis() {
+        if (this.presetLinked && this.linkedCeiling > 0) return this.linkedCeiling;
+        return Math.max(this.colorBasis, this.carryCeiling);
+    }
+
     // 현재 슬라이더 %가 가리키는 목표 개수 = 팔레트에 둘 자동 추출 색의 수 (0%면 0개)
     getAddSliderColorCount() {
         const percent = this.getAddSliderPercent();
         if (percent <= 0) return 0;
-        return Math.max(1, Math.min(this.colorBasis, Math.round((percent / 100) * this.colorBasis)));
+        const basis = this.getCountBasis();
+        return Math.max(1, Math.min(basis, Math.round((percent / 100) * basis)));
     }
 
     // 슬라이더가 관리하는 색 = 자동 추출로 들어온 색 (autoRank가 붙은 색)
@@ -107,10 +121,11 @@ export class KMeansFeature {
         const el = this.syncStatus;
         if (!el) return;
         const n = this.getManagedColors().length;
-        const methodName = this.liveMethod === 'usage' ? t('label_kmeans_method_usage') : t('label_kmeans_method_kmeans');
+        const methodName = this.presetLinked ? t('label_kmeans_method_preset')
+            : this.liveMethod === 'usage' ? t('label_kmeans_method_usage') : t('label_kmeans_method_kmeans');
         let text = '';
         if (this.syncing) text = t('msg_kmeans_syncing');
-        else if (this.liveMethod) text = t('msg_kmeans_live', { method: methodName, n });
+        else if (this.liveMethod) text = t('msg_kmeans_live', { method: methodName, n }) + (this.exhausted ? t('msg_kmeans_exhausted') : '');
         else if (n > 0) text = t('msg_kmeans_managed_idle', { n });
         el.textContent = text;
         el.classList.toggle('is-live', !!this.liveMethod);
@@ -147,7 +162,10 @@ export class KMeansFeature {
         if (this.addSlider) {
             // 🌟 초기 슬라이더 위치를 기본 % 값에 대응하는 raw 위치로 세팅
             this.addSlider.value = this.percentToRaw(ADD_SLIDER_DEFAULT_PERCENT);
-            this.addSlider.addEventListener('input', () => this.updateAddSliderLabel());
+            this.addSlider.addEventListener('input', () => {
+                this.clearAttention(); // 찾아서 조절하기 시작했으면 강조 끝
+                this.updateAddSliderLabel();
+            });
             // 손을 뗐을 때 연동 중이면 팔레트를 새 목표치에 맞춘다 (드래그 중엔 숫자만 갱신)
             this.addSlider.addEventListener('change', () => this.scheduleSync());
             this.updateAddSliderLabel();
@@ -189,6 +207,7 @@ export class KMeansFeature {
         eventBus.on('IMAGE_LOADED', () => {
             this.imageToken++;
             this.restoreStack = [];
+            this.carryCeiling = 0;
         });
 
         // 🌟 [핵심] 변환이 끝날 때마다 영수증(colorCounts)을 보관해둡니다!
@@ -209,9 +228,23 @@ export class KMeansFeature {
         // 프리셋이 "최적화 기반 색 추가 N색" 단계를 실행할 때 - 한 번만 추가하는 예전 방식 그대로
         // (프리셋이 넣은 색은 프리셋이 따로 관리하므로 슬라이더 연동 대상이 아니다)
         // usePipeline: 원본 축소본 대신 리사이즈 → 색상 보정 → 셀 쉐이딩까지 거친 이미지에서 색을 뽑는다
-        eventBus.on('PRESET_KMEANS_ADD', ({ count, usePipeline, requestId }) => {
-            this.requestExtraction({ colorCount: count, usePipeline: usePipeline === true }, (colors) => this.processExtraction(colors), requestId);
+        // linkSlider(픽셀 아트): 넣은 색을 이 슬라이더에 연결해서, 이후 슬라이더로 바로 늘리고 줄일 수 있게 한다
+        eventBus.on('PRESET_KMEANS_ADD', ({ count, usePipeline, requestId, linkSlider }) => {
+            this.requestExtraction({ colorCount: count, usePipeline: usePipeline === true },
+                (colors) => linkSlider ? this.adoptPresetColors(colors) : this.processExtraction(colors), requestId);
         });
+        // 다른 프리셋을 적용하면(프리셋 색이 정리되면) 프리셋 연동도 푼다
+        eventBus.on('PRESET_ARTIFACTS_CLEARED', () => {
+            if (!this.presetLinked) return;
+            this.presetLinked = false;
+            this.liveMethod = null;
+            this.liveUsePipeline = false;
+            this.restoreStack = [];
+            this.exhausted = false;
+            this.linkedCeiling = 0;
+            this.updateAddSliderLabel();
+        });
+        eventBus.on('KMEANS_ATTENTION', () => this.focusSlider());
 
         eventBus.on('LANGUAGE_CHANGED', () => {
             this.updateAddSliderLabel();
@@ -256,8 +289,20 @@ export class KMeansFeature {
     startLive(method) {
         if (!state.originalImageData) { alert(t('msg_no_image_upload_first')); return; }
         if (method === 'usage' && !state.pureColorCounts) { alert(t('msg_convert_image_first')); return; }
-        if (this.liveMethod !== method) this.restoreStack = []; // 방식을 바꾸면 되돌리기 보관함은 버린다
+        // 방식을 바꾸거나 프리셋 연동에서 직접 조작으로 넘어가면 되돌리기 보관함은 버린다
+        if (this.liveMethod !== method || this.presetLinked) this.restoreStack = [];
+        const wasPresetLinked = this.presetLinked;
         this.liveMethod = method;
+        this.presetLinked = false;
+        this.liveUsePipeline = false;
+        this.exhausted = false;
+        this.linkedCeiling = 0;
+        // 프리셋 연동 중엔 슬라이더 눈금이 "프리셋 색 수" 기준이었다 - 기준이 원본 색 다양성으로 바뀌어도
+        // 지금 색 수가 그대로 유지되도록 슬라이더 위치를 옮긴 뒤 이어서 조작하게 한다
+        if (wasPresetLinked) {
+            this.carryCeiling = this.getManagedColors().length;
+            this.setSliderToCount(this.carryCeiling);
+        }
         this.updateSyncStatus();
         this.sync();
     }
@@ -274,13 +319,14 @@ export class KMeansFeature {
         if (this.syncing) { this.syncQueued = true; return; }
         if (!state.addedColors) state.addedColors = [];
 
-        const key = `${this.imageToken}|${state.resizeWidth}x${state.resizeHeight}|${this.liveMethod}`;
+        const key = `${this.imageToken}|${state.resizeWidth}x${state.resizeHeight}|${this.liveMethod}|${this.liveUsePipeline}`;
         if (this.restoreKey !== key) { this.restoreStack = []; this.restoreKey = key; }
 
         const target = this.getAddSliderColorCount();
         const managed = this.getManagedColors();
 
         if (target < managed.length) {
+            this.exhausted = false;
             this.removeLowestPriority(managed, managed.length - target);
             return;
         }
@@ -304,6 +350,7 @@ export class KMeansFeature {
         if (need > 0 && this.liveMethod === 'usage') {
             const added = this.rankByUsage(need);
             this.appendManaged(added);
+            this.exhausted = added.length < need;
             this.afterChange(restored.length + added.length > 0);
             return;
         }
@@ -312,7 +359,8 @@ export class KMeansFeature {
             this.updateSyncStatus();
             this.requestExtraction({
                 colorCount: need,
-                fixedColors: (state.addedColors || []).map(c => c.rgb) // 이 색들은 고정 - 빈자리만 채운다
+                fixedColors: (state.addedColors || []).map(c => c.rgb), // 이 색들은 고정 - 빈자리만 채운다
+                usePipeline: this.liveUsePipeline
             }, (colors) => {
                 this.syncing = false;
                 let added = 0;
@@ -321,6 +369,7 @@ export class KMeansFeature {
                     this.appendManaged(fresh);
                     added = fresh.length;
                 }
+                this.exhausted = !!colors && added < need;
                 this.afterChange(restored.length + added > 0);
                 if (this.syncQueued) { this.syncQueued = false; this.sync(); }
             });
@@ -345,7 +394,9 @@ export class KMeansFeature {
     appendManaged(colors) {
         let rank = this.getManagedColors().reduce((m, c) => Math.max(m, c.autoRank), -1);
         colors.forEach(rgb => {
-            state.addedColors.push({ id: Date.now() + Math.random(), rgb, count: 0, autoRank: ++rank, autoMethod: this.liveMethod });
+            const color = { id: Date.now() + Math.random(), rgb, count: 0, autoRank: ++rank, autoMethod: this.liveMethod };
+            if (this.presetLinked) color.fromPreset = true; // 프리셋 연동 중에 늘린 색도 다음 프리셋 때 함께 정리
+            state.addedColors.push(color);
         });
     }
 
@@ -355,7 +406,7 @@ export class KMeansFeature {
         const victimSet = new Set(victims);
         state.addedColors = state.addedColors.filter(c => !victimSet.has(c));
         // 보관함은 "나중에 꺼낼 것이 위"가 되도록: 우선순위 높은(rank 작은) 색이 맨 위
-        [...victims].sort((a, b) => b.autoRank - a.autoRank).forEach(c => this.restoreStack.push({ id: c.id, rgb: c.rgb, autoRank: c.autoRank, autoMethod: c.autoMethod }));
+        [...victims].sort((a, b) => b.autoRank - a.autoRank).forEach(c => this.restoreStack.push({ id: c.id, rgb: c.rgb, autoRank: c.autoRank, autoMethod: c.autoMethod, ...(c.fromPreset ? { fromPreset: true } : {}) }));
 
         // 지운 색의 HEX가 다른 색(기본 팔레트·남은 추가 색)과 겹치지 않을 때만 꺼둔 목록에서도 지운다
         const still = this.takenHexes();
@@ -400,6 +451,71 @@ export class KMeansFeature {
     // 🌟 [정리] core/state.js의 공용 유틸을 그대로 위임
     rgbToHex(rgbArray) {
         return rgbToHex(...rgbArray);
+    }
+
+    // ── 프리셋 연동 (픽셀 아트) ──
+    // 프리셋이 뽑은 색을 우선순위(맡은 픽셀 많은 순)를 매겨 넣고, 슬라이더를 그 개수 위치로 옮겨 연동한다.
+    adoptPresetColors(colors) {
+        if (!colors || !supportsCustomColors(state.currentMode)) return;
+        if (!state.addedColors) state.addedColors = [];
+        this.liveMethod = 'kmeans';
+        this.presetLinked = true;
+        this.liveUsePipeline = true;
+        this.restoreStack = [];
+        this.restoreKey = null;
+
+        const fresh = filterNewCustomColors(colors, state.currentMode, state.addedColors);
+        this.appendManaged(fresh);
+        this.exhausted = false;
+        this.linkedCeiling = this.getManagedColors().length;
+        this.setSliderToCount(this.linkedCeiling); // = 100%
+        console.log(`[색 추출] 프리셋 색 ${fresh.length}개 추가, 슬라이더 연동`);
+        eventBus.emit('PALETTE_UPDATED');
+    }
+
+    // 슬라이더 목표치가 정확히 n이 되는 위치로 옮긴다 (곡선 변환 반올림 때문에 근처를 조금 훑음)
+    setSliderToCount(n) {
+        if (!this.addSlider) return;
+        const percent = Math.min(100, (n / this.getCountBasis()) * 100);
+        const base = this.percentToRaw(percent);
+        let best = base;
+        for (let d = 0; d <= 30; d++) {
+            const hit = [base - d, base + d].find(raw => {
+                if (raw < 0 || raw > ADD_SLIDER_RAW_MAX) return false;
+                this.addSlider.value = raw;
+                return this.getAddSliderColorCount() === n;
+            });
+            if (hit !== undefined) { best = hit; break; }
+        }
+        this.addSlider.value = best;
+        this.updateAddSliderLabel();
+    }
+
+    // 프리셋 적용 직후: 스마트 색상 추출 패널을 펼치고 슬라이더에 focus + 강조 애니메이션
+    focusSlider() {
+        const control = this.addSlider?.closest('.kmeans-control');
+        if (!control) return;
+        control.classList.add('kmeans-attention');
+        control.dataset.hint = t('hint_kmeans_slider_attention');
+        clearTimeout(this.attentionTimer);
+        this.attentionTimer = setTimeout(() => this.clearAttention(), ATTENTION_MS);
+
+        if (isMobileLayout()) {
+            // 모바일: 스마트 색상 추출은 팔레트 탭에 같이 들어있다
+            const section = control.closest('details.section-collapse');
+            if (section && !section.open) section.open = true;
+            pulseNavButton('sub-slot-palettes');
+            return;
+        }
+        revealAndFocus(control, this.addSlider);
+    }
+
+    clearAttention() {
+        clearTimeout(this.attentionTimer);
+        const control = this.addSlider?.closest('.kmeans-control');
+        if (!control || !control.classList.contains('kmeans-attention')) return;
+        control.classList.remove('kmeans-attention');
+        delete control.dataset.hint;
     }
 
     // 한 번에 추가만 하는 예전 방식 (프리셋용)

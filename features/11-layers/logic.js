@@ -1,6 +1,7 @@
 // js/features/11-layers/logic.js
 // 🌟 [레이어 기능] 이 모듈은 state.layers만 바꾸고 LAYERS_CHANGED만 쏜다 - #main-canvas는
 // 절대 직접 건드리지 않는다 (02-viewer가 유일한 캔버스 painter, zippy-dancing-dahl.md 참고).
+import { ATTENTION_MS, isMobileLayout, pulseNavButton, revealAndFocus } from '../../core/attention.js';
 import { eventBus } from '../../core/EventBus.js';
 import { state, t } from '../../core/state.js';
 import { LayersUI } from './ui.js';
@@ -8,8 +9,6 @@ import { LayersUI } from './ui.js';
 const MAX_LAYERS = 8;
 export const OUTLINE_DEFAULTS = { threshold: 96, contrast: 30, brightness: 0, lineWeight: 0.25, inkHex: '#000000' };
 const OUTLINE_DEBOUNCE_MS = 150;
-const ATTENTION_MS = 6000; // 프리셋 적용 직후 불투명도 조절값을 강조하는 시간
-const MOBILE_QUERY = '(max-width: 768px), (max-aspect-ratio: 4/5)';
 
 let layerIdSeq = 0;
 function nextLayerId(prefix) {
@@ -56,26 +55,14 @@ export class LayersFeature {
         this.attentionTimer = setTimeout(() => this.clearAttention(), a.until - Date.now());
         if (!moveFocus) return;
 
-        // 접혀 있던 레이어 패널은 펼친다
-        const section = control.closest('details.section-collapse');
-        if (section && !section.open) section.open = true;
-
-        if (window.matchMedia(MOBILE_QUERY).matches) {
-            // 모바일은 바텀 시트를 억지로 열지 않고, 레이어가 들어있는 탭 버튼을 반짝여서 알려준다.
-            // (시트를 열면 슬라이더의 강조 애니메이션이 그때 재생된다)
-            const navBtn = document.querySelector('.nav-btn[data-target="sub-slot-engine"]');
-            if (navBtn) {
-                navBtn.classList.remove('nav-attention');
-                void navBtn.offsetWidth; // 애니메이션 재시작
-                navBtn.classList.add('nav-attention');
-                setTimeout(() => navBtn.classList.remove('nav-attention'), ATTENTION_MS);
-            }
+        // 모바일: 레이어가 들어있는 탭(변환) 버튼을 반짝인다 - 시트를 열면 강조 애니메이션이 그때 재생된다
+        if (isMobileLayout()) {
+            const section = control.closest('details.section-collapse');
+            if (section && !section.open) section.open = true;
+            pulseNavButton('sub-slot-engine');
             return;
         }
-        requestAnimationFrame(() => {
-            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            input.focus({ preventScroll: true });
-        });
+        revealAndFocus(row, input);
     }
 
     clearAttention() {

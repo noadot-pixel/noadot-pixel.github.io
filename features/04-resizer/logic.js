@@ -1,5 +1,6 @@
 import { eventBus } from '../../core/EventBus.js';
-import { state } from '../../core/state.js';
+import { state, t } from '../../core/state.js';
+import { pickUploadSafeScale, UPLOAD_MAX_WIDTH } from '../../core/upload-safe-scale.js';
 import { ImageResizerUI } from './ui.js';
 
 // 🌟 마지막으로 쓰던 조절 방식(픽셀/비율)을 언어, 팔레트 설정과 같은 방식(localStorage)으로 기억합니다.
@@ -26,6 +27,9 @@ export class ImageResizerFeature {
 
         this.exportSlider = document.getElementById('exportScaleSlider');
         this.exportValue = document.getElementById('exportScaleValue');
+        this.uploadSafeGroup = document.getElementById('uploadSafeGroup');
+        this.uploadSafeCheck = document.getElementById('chkUploadSafe');
+        this.uploadSafeNote = document.getElementById('uploadSafeNote');
 
         this.initEvents();
         this.initBusListeners();
@@ -184,6 +188,14 @@ export class ImageResizerFeature {
                 const val = parseInt(e.target.value, 10);
                 this.exportValue.textContent = `${val}x`;
                 state.exportScale = val; 
+                this.updateUploadSafeUI();
+            });
+        }
+
+        if (this.uploadSafeCheck) {
+            this.uploadSafeCheck.addEventListener('change', (e) => {
+                state.exportUploadSafe = e.target.checked;
+                this.updateUploadSafeUI();
             });
         }
     }
@@ -201,7 +213,30 @@ export class ImageResizerFeature {
             if (payload.stats) {
                 this.ui.updateStatsDisplay(payload.stats);
             }
+            this.updateUploadSafeUI();
         });
+        eventBus.on('LANGUAGE_CHANGED', () => this.updateUploadSafeUI());
+    }
+
+    // 🌟 "업로드용 화질 보존": 출력 배율 2x 이상일 때만 보이고, 켜면 실제로 저장될 배율/크기를 알려준다
+    updateUploadSafeUI() {
+        if (!this.uploadSafeGroup) return;
+        const requested = parseInt(state.exportScale, 10) || 1;
+        this.uploadSafeGroup.hidden = requested < 2;
+        if (this.uploadSafeCheck) this.uploadSafeCheck.checked = !!state.exportUploadSafe;
+        if (!this.uploadSafeNote) return;
+
+        const img = state.latestConversionData;
+        if (requested < 2 || !state.exportUploadSafe || !img) {
+            this.uploadSafeNote.textContent = '';
+            return;
+        }
+        const scale = pickUploadSafeScale(img.width, requested);
+        const params = { scale, w: img.width * scale, h: img.height * scale, max: UPLOAD_MAX_WIDTH };
+        let key = 'msg_upload_safe_aligned';
+        if (scale % 8 !== 0) key = img.width * 8 > UPLOAD_MAX_WIDTH ? 'msg_upload_safe_too_wide' : 'msg_upload_safe_raise';
+        if (img.width > UPLOAD_MAX_WIDTH) key = 'msg_upload_safe_over_max';
+        this.uploadSafeNote.textContent = t(key, params);
     }
 
     updateStateAndConvert() {

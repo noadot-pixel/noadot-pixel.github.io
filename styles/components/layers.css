@@ -329,3 +329,39 @@
         animation: none;
     }
 }
+
+/* 🌟 프리셋 포커스 대상 공용 강조 (core/attention.js highlightControl) */
+.focus-attention-label {
+    position: relative;
+}
+.focus-attention-label::after {
+    content: attr(data-hint);
+    position: absolute;
+    left: -4px;
+    bottom: calc(100% + 6px);
+    z-index: 5;
+    padding: 4px 10px;
+    border-radius: 12px;
+    background: var(--accent-primary);
+    color: #1e1e2e;
+    font-size: 0.75rem;
+    font-weight: 800;
+    white-space: nowrap;
+    transform-origin: left bottom;
+    pointer-events: none;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    animation: lyr-attention-bubble 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) both,
+               lyr-attention-bob 1.2s ease-in-out 0.4s 4;
+}
+.focus-attention-input {
+    border-radius: 6px;
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 4px;
+    animation: lyr-attention-pulse 1.2s ease-in-out 3, lyr-attention-thumb 1.2s ease-in-out 3;
+}
+@media (prefers-reduced-motion: reduce) {
+    .focus-attention-label::after,
+    .focus-attention-input {
+        animation: none;
+    }
+}

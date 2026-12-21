@@ -162,3 +162,49 @@
     outline: 2px solid var(--accent-primary);
     outline-offset: 2px;
 }
+
+/* 🎯 픽셀 아트 프리셋 적용 직후: 색 수 슬라이더 강조
+   (말풍선 애니메이션 keyframes는 layers.css의 레이어 강조와 같은 것을 쓴다) */
+.kmeans-control.kmeans-attention {
+    position: relative;
+    border-radius: 6px;
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 4px;
+    animation: lyr-attention-pulse 1.2s ease-in-out 3;
+}
+
+.kmeans-control.kmeans-attention .kmeans-slider {
+    animation: lyr-attention-thumb 1.2s ease-in-out 3;
+}
+
+.kmeans-control.kmeans-attention .kmeans-val-extract {
+    color: var(--accent-primary);
+}
+
+.kmeans-control.kmeans-attention::after {
+    content: attr(data-hint);
+    position: absolute;
+    left: -4px;
+    bottom: calc(100% + 10px);
+    z-index: 5;
+    padding: 4px 10px;
+    border-radius: 12px;
+    background: var(--accent-primary);
+    color: #1e1e2e;
+    font-size: 0.75rem;
+    font-weight: 800;
+    white-space: nowrap;
+    transform-origin: left bottom;
+    pointer-events: none;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    animation: lyr-attention-bubble 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) both,
+               lyr-attention-bob 1.2s ease-in-out 0.4s 4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .kmeans-control.kmeans-attention,
+    .kmeans-control.kmeans-attention .kmeans-slider,
+    .kmeans-control.kmeans-attention::after {
+        animation: none;
+    }
+}
