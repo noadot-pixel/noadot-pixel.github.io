@@ -8,6 +8,7 @@ import { DuplicateCheckModal } from './duplicate-check-ui.js';
 // 🌟 마지막으로 쓰던 팔레트 모드를 언어 설정과 같은 방식(localStorage)으로 기억합니다.
 const PALETTE_MODE_STORAGE_KEY = 'noadot-palette-mode';
 const VALID_PALETTE_MODES = ['geopixels', 'wplace', 'uplace', 'bplace', '3place', 'noaplace'];
+const LOW_USAGE_STORAGE_KEY = 'noadot-low-usage-threshold';
 
 export class PaletteSelectorFeature {
     constructor() {
@@ -270,21 +271,11 @@ export class PaletteSelectorFeature {
                 }
                 if (!confirm(t('msg_confirm_remove_unused', { count: unused.length }))) return;
 
-                const unusedHexes = unused.map(c => this.ui.rgbToHex(...c.rgb));
                 state.addedColors = state.addedColors.filter(c => c.count);
-
-                // 🌟 [버그 수정] 삭제되는 커스텀 색상의 HEX가 기본 제공 팔레트(geopixels/wplace/uplace/bplace) 색상과
-                // 우연히 겹치는 경우, disabledHexes에서 그 HEX를 무조건 지워버리면 꺼둔 기본 팔레트 색이
-                // 함께 재활성화되던 문제가 있었음. 남아있는 색(기본 팔레트 전체 + 남은 커스텀 색)이
-                // 실제로 그 HEX를 더 이상 하나도 안 쓸 때만 disabledHexes에서 지운다.
-                const stillExistingHexes = new Set([
-                    ...geopixelsColors, ...wplaceFreeColors, ...wplacePaidColors, ...uplaceColors, ...bplaceColors, ...threeplaceColors
-                ].map(c => this.ui.rgbToHex(...c.rgb)));
-                state.addedColors.forEach(c => stillExistingHexes.add(this.ui.rgbToHex(...c.rgb)));
-
-                state.disabledHexes = (state.disabledHexes || []).filter(h => !unusedHexes.includes(h) || stillExistingHexes.has(h));
+                this.pruneDisabledHexes(unused);
 
                 this.refresh();
+                this.updateLowUsagePreview();
                 // 🌟 [피드백 반영] 여기서 지우는 색은 전부 count===0(직전 변환에서 단 한 픽셀도 매칭된 적
                 // 없는 색)이라, 활성 팔레트에서 빼도 다른 픽셀의 최근접색 판정은 절대 안 바뀐다(이미 모든
                 // 픽셀에게 "진 후보"였던 색을 치워봤자 "이긴 색"들의 승패에는 영향이 없음). 그런데도
@@ -293,6 +284,59 @@ export class PaletteSelectorFeature {
                 // addedColors 목록 자체를 참조하는 UI(외곽선 드롭다운, K-Means 슬라이더 최대치)는
                 // PALETTE_LIST_CHANGED로도 그대로 갱신된다.
                 eventBus.emit('PALETTE_LIST_CHANGED');
+            });
+        }
+
+        // 🌟 [신규] 사용량 N px 이하 색 일괄 제거 - 최근 변환 결과에서 count가 N 이하인 추가 색만 골라냄
+        const lowInput = document.getElementById('lowUsageThreshold');
+        const lowBtn = document.getElementById('removeLowUsageBtn');
+        if (lowInput) {
+            const saved = parseInt(localStorage.getItem(LOW_USAGE_STORAGE_KEY), 10);
+            if (saved > 0) lowInput.value = saved;
+            lowInput.addEventListener('input', () => {
+                const n = this.getLowUsageThreshold();
+                if (n) localStorage.setItem(LOW_USAGE_STORAGE_KEY, String(n));
+                this.updateLowUsagePreview();
+            });
+            lowInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') lowBtn?.click(); });
+        }
+        if (lowBtn) {
+            lowBtn.addEventListener('click', () => {
+                const n = this.getLowUsageThreshold();
+                if (!n) { lowInput?.focus(); return; }
+                // 사용량은 변환이 한 번 끝나야 생긴다 - 그 전에 누르면 전부 0으로 보여서 다 지워지는 걸 막는다
+                if (!state.latestColorCounts) { alert(t('msg_convert_image_first')); return; }
+
+                const targets = (state.addedColors || []).filter(c => (c.count || 0) <= n);
+                if (targets.length === 0) { alert(t('msg_no_low_usage_colors', { n })); return; }
+                if (!confirm(t('msg_confirm_remove_low_usage', { n, count: targets.length }))) return;
+
+                const removeSet = new Set(targets);
+                state.addedColors = state.addedColors.filter(c => !removeSet.has(c));
+                this.pruneDisabledHexes(targets);
+
+                this.refresh();
+                this.updateLowUsagePreview();
+                // 한 픽셀이라도 쓰이던 색을 뺐으면 그 픽셀들은 다른 색으로 다시 매칭돼야 하므로 재변환,
+                // 전부 0px였으면 결과가 그대로라 목록만 갱신 (미사용 제거와 같은 이유)
+                eventBus.emit(targets.some(c => c.count > 0) ? 'PALETTE_UPDATED' : 'PALETTE_LIST_CHANGED');
+            });
+        }
+
+        // 🌟 ⋯ 메뉴(파일 · 초기화): 항목을 누르거나 바깥을 누르면 닫는다
+        const paletteMenu = document.getElementById('paletteMenu');
+        if (paletteMenu) {
+            paletteMenu.addEventListener('click', (e) => {
+                if (e.target.closest('.palette-menu-item')) paletteMenu.open = false;
+            });
+            document.addEventListener('click', (e) => {
+                if (paletteMenu.open && !paletteMenu.contains(e.target)) paletteMenu.open = false;
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && paletteMenu.open) {
+                    paletteMenu.open = false;
+                    paletteMenu.querySelector('summary')?.focus();
+                }
             });
         }
 
@@ -448,8 +492,12 @@ export class PaletteSelectorFeature {
 
                 if (state.paletteSortMode === 'count') this.sortAndRefresh();
                 else this.refresh();
+                this.updateLowUsagePreview();
             }
         });
+        // 재변환 없이 목록만 바뀐 경우(미사용 제거, 슬라이더로 안 쓰이던 자동 추출 색 빼기 등) 화면 목록도 갱신
+        eventBus.on('PALETTE_LIST_CHANGED', () => { this.refresh(); this.updateLowUsagePreview(); });
+        eventBus.on('LANGUAGE_CHANGED', () => this.updateLowUsagePreview());
 
         // 🌟 [정리] add/match 실제 처리는 07-kmeans/logic.js가 this.pendingTask로 담당함.
         // 여기서는 절대 설정되지 않는 state.pendingKmeansAction을 검사하는 죽은 분기가 있었어서 제거하고,
@@ -508,6 +556,35 @@ export class PaletteSelectorFeature {
     }
 
     refresh() { this.ui.renderPalettes(); }
+
+    // 지운 추가 색의 HEX를 disabledHexes에서도 치운다.
+    // 🌟 [버그 수정] 지운 HEX가 기본 제공 팔레트 색과 우연히 겹치면, 무조건 지울 경우 꺼둔 기본 색이 함께
+    // 다시 켜지던 문제가 있었음. 남아있는 색(기본 팔레트 전체 + 남은 추가 색)이 그 HEX를 더 이상
+    // 하나도 안 쓸 때만 disabledHexes에서 지운다.
+    pruneDisabledHexes(removedColors) {
+        const removedHexes = new Set(removedColors.map(c => this.ui.rgbToHex(...c.rgb)));
+        const stillExistingHexes = new Set([
+            ...geopixelsColors, ...wplaceFreeColors, ...wplacePaidColors, ...uplaceColors, ...bplaceColors, ...threeplaceColors, ...noaplaceExtColors
+        ].map(c => this.ui.rgbToHex(...c.rgb)));
+        (state.addedColors || []).forEach(c => stillExistingHexes.add(this.ui.rgbToHex(...c.rgb)));
+        state.disabledHexes = (state.disabledHexes || []).filter(h => !removedHexes.has(h) || stillExistingHexes.has(h));
+    }
+
+    getLowUsageThreshold() {
+        const n = parseInt(document.getElementById('lowUsageThreshold')?.value, 10);
+        return Number.isFinite(n) && n > 0 ? n : 0;
+    }
+
+    // "지금 기준으로 몇 개가 지워지는지" 미리 보여준다
+    updateLowUsagePreview() {
+        const el = document.getElementById('lowUsagePreview');
+        if (!el) return;
+        const n = this.getLowUsageThreshold();
+        if (!state.latestColorCounts || !n || !(state.addedColors || []).length) { el.textContent = ''; return; }
+        const count = state.addedColors.filter(c => (c.count || 0) <= n).length;
+        el.textContent = t('desc_low_usage_preview', { n, count });
+        el.classList.toggle('has-targets', count > 0);
+    }
 
     setMode(mode) {
         state.currentMode = mode;

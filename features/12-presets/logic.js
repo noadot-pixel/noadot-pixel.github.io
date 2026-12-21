@@ -628,6 +628,7 @@ export class PresetFeature {
         this.setBusy(true, plan.id);
         this.applying = true;
         let kmeansSkipped = false;
+        let layerId = null;
         try {
             this.clearPresetArtifacts();
 
@@ -653,7 +654,9 @@ export class PresetFeature {
 
             if (willAddColors) {
                 step++;
-                this.flashStatus(t('msg_preset_step_kmeans', { step, total, count: plan.kmeansAdd }), true);
+                // 색은 리사이즈 → 색상·톤 → (켜져 있으면) 셀 쉐이딩까지 거친 이미지에서 뽑는다
+                const fromCel = state.celShadingApply === true || state.celShadingApply === 'true';
+                this.flashStatus(t(fromCel ? 'msg_preset_step_kmeans_cel' : 'msg_preset_step_kmeans', { step, total, count: plan.kmeansAdd }), true);
                 await this.addOptimizedColors(plan.kmeansAdd);
             }
 
@@ -662,11 +665,15 @@ export class PresetFeature {
                 const inkHex = darkestNeutralHex(buildActivePalette(getPaletteOptionsFromState(state)));
                 const opacity = plan.outlineLayer.opacity ?? 10;
                 this.flashStatus(t('msg_preset_step_layer', { step, total, hex: inkHex.toUpperCase(), opacity }), true);
-                await this.addOutlineLayer(inkHex, opacity);
+                layerId = await this.addOutlineLayer(inkHex, opacity);
             }
 
             this.setActive(plan.id);
-            this.flashStatus(t('msg_preset_applied', { name }) + (kmeansSkipped ? t('msg_preset_kmeans_skipped') : ''));
+            this.flashStatus(t('msg_preset_applied', { name })
+                + (kmeansSkipped ? t('msg_preset_kmeans_skipped') : '')
+                + (layerId ? t('msg_preset_layer_hint') : ''));
+            // 레이어 불투명도 조절값으로 시선을 옮긴다 (레이어 패널을 펼치고 슬라이더에 focus + 강조 애니메이션)
+            if (layerId) eventBus.emit('LAYER_ATTENTION', { layerId, control: 'opacity' });
         } catch (err) {
             console.error('[프리셋] 적용 실패:', err);
             this.flashStatus(t('msg_preset_failed', { name }));
@@ -728,24 +735,32 @@ export class PresetFeature {
     // K-Means 기능의 "최적화된 추천 색상을 커스텀에 추가"와 같은 경로. 새로 들어온 색에는 fromPreset 표시를 단다.
     async addOptimizedColors(count) {
         const before = new Set((state.addedColors || []).map(colorHex));
-        const extracted = this.waitForEvent('KMEANS_EXTRACTION_COMPLETE', KMEANS_TIMEOUT_MS);
+        // 요청 id로 내 요청의 결과만 기다린다 (그사이 슬라이더 연동 추출이 끼어들어도 헷갈리지 않게)
+        const requestId = `preset-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        const mine = d => d && d.requestId === requestId;
+        const failed = this.waitForEvent('KMEANS_EXTRACTION_FAILED', KMEANS_TIMEOUT_MS, mine).then(d => { throw new Error(`kmeans failed: ${d.message}`); });
+        failed.catch(() => {});
+        const extracted = Promise.race([this.waitForEvent('KMEANS_EXTRACTION_COMPLETE', KMEANS_TIMEOUT_MS, mine), failed]);
         const converted = this.waitForConversion();
         converted.catch(() => {}); // 추출 단계에서 먼저 실패하면 이 대기는 버려진다 (처리 안 된 거부 경고 방지)
-        eventBus.emit('PRESET_KMEANS_ADD', { count });
+        eventBus.emit('PRESET_KMEANS_ADD', { count, usePipeline: true, requestId });
         await extracted;
         (state.addedColors || []).forEach(c => { if (!before.has(colorHex(c))) c.fromPreset = true; });
         await converted; // 추가된 색으로 다시 변환된 결과까지
     }
 
+    // 만든 레이어의 id를 돌려준다 (레이어 개수 한도 등으로 못 만들었으면 null)
     async addOutlineLayer(inkHex, opacity) {
         eventBus.emit('PRESET_ADD_OUTLINE_LAYER', { inkHex, opacity });
         const layer = [...state.layers].reverse().find(l => l.fromPreset);
-        if (!layer || layer.status === 'ready') return; // 레이어 개수 한도 등으로 못 만들었으면 그냥 넘어간다
+        if (!layer) return null;
+        if (layer.status === 'ready') return layer.id;
         try {
             await this.waitForEvent('OUTLINE_LAYER_READY', OUTLINE_TIMEOUT_MS, d => d && d.layerId === layer.id);
         } catch {
             // 외곽선이 늦게 오더라도 레이어 자체는 이미 등록돼 있어서, 준비되는 대로 화면에 합성된다
         }
+        return layer.id;
     }
 
     // ── 썸네일 ──
@@ -818,10 +833,18 @@ export class PresetFeature {
         let options = job.options;
         const w = options.scaleWidth, h = options.scaleHeight;
 
-        // 5) 최적화 색 추가 - 썸네일 크기로 줄인 원본에서 같은 방식(K-Means)으로 뽑아 팔레트에 더한다
+        // 5) 최적화 색 추가 - 실제 적용과 같은 순서: 리사이즈(썸네일 크기) → 색상·톤 → (켜져 있으면) 셀 쉐이딩을
+        // 거친 이미지에서 K-Means로 뽑아 팔레트에 더한다. 축소는 여기서 미리 해서 원본 전체를 다시 보내지 않는다.
         if (job.kmeans) {
             const small = smartResize(state.originalImageData, w, h, job.resizeMode);
-            const res = await this.workerCall({ type: 'extractKMeans', imageData: small, options: { colorCount: job.kmeans, kmeansUseOklab: true, kmeansChromaBoost: 1.5 } });
+            const res = await this.workerCall({
+                type: 'extractKMeans',
+                imageData: small,
+                options: {
+                    colorCount: job.kmeans, kmeansUseOklab: true, kmeansChromaBoost: 1.5,
+                    pipelineOptions: { ...options, scaleWidth: null, scaleHeight: null }
+                }
+            });
             const colors = Array.isArray(res.colors) ? res.colors : [];
             const fresh = filterNewCustomColors(colors, job.mode, options.palette.map(rgb => ({ rgb })));
             options = { ...options, palette: [...options.palette, ...fresh] };

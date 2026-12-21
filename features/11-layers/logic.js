@@ -8,6 +8,8 @@ import { LayersUI } from './ui.js';
 const MAX_LAYERS = 8;
 export const OUTLINE_DEFAULTS = { threshold: 96, contrast: 30, brightness: 0, lineWeight: 0.25, inkHex: '#000000' };
 const OUTLINE_DEBOUNCE_MS = 150;
+const ATTENTION_MS = 6000; // 프리셋 적용 직후 불투명도 조절값을 강조하는 시간
+const MOBILE_QUERY = '(max-width: 768px), (max-aspect-ratio: 4/5)';
 
 let layerIdSeq = 0;
 function nextLayerId(prefix) {
@@ -26,6 +28,63 @@ export class LayersFeature {
 
     render() {
         this.ui.renderList(state.layers);
+        this.applyAttention(false); // 리스트를 다시 그려도 강조 중이던 조절값은 계속 강조
+    }
+
+    // 🌟 [프리셋] 레이어를 만든 직후, 사용자가 바로 진하기를 조절할 수 있게 그 레이어의 불투명도
+    // 슬라이더로 시선을 옮긴다 - 레이어 패널을 펼치고, 스크롤해서 보여주고, focus + 강조 애니메이션.
+    focusLayerControl(layerId) {
+        if (!state.layers.some(l => l.id === layerId)) return;
+        this.attention = { layerId, until: Date.now() + ATTENTION_MS };
+        this.applyAttention(true);
+    }
+
+    applyAttention(moveFocus) {
+        const a = this.attention;
+        if (!a) return;
+        if (Date.now() > a.until) { this.clearAttention(); return; }
+        const row = [...(this.ui.list?.querySelectorAll('[data-layer-id]') || [])].find(el => el.dataset.layerId === a.layerId);
+        const control = row?.querySelector('.lyr-opacity-row');
+        const input = control?.querySelector('input[data-action="opacity"]');
+        if (!control || !input) return;
+
+        row.classList.add('lyr-row-attention');
+        control.classList.add('lyr-attention');
+        control.dataset.hint = t('hint_layer_opacity_attention');
+
+        clearTimeout(this.attentionTimer);
+        this.attentionTimer = setTimeout(() => this.clearAttention(), a.until - Date.now());
+        if (!moveFocus) return;
+
+        // 접혀 있던 레이어 패널은 펼친다
+        const section = control.closest('details.section-collapse');
+        if (section && !section.open) section.open = true;
+
+        if (window.matchMedia(MOBILE_QUERY).matches) {
+            // 모바일은 바텀 시트를 억지로 열지 않고, 레이어가 들어있는 탭 버튼을 반짝여서 알려준다.
+            // (시트를 열면 슬라이더의 강조 애니메이션이 그때 재생된다)
+            const navBtn = document.querySelector('.nav-btn[data-target="sub-slot-engine"]');
+            if (navBtn) {
+                navBtn.classList.remove('nav-attention');
+                void navBtn.offsetWidth; // 애니메이션 재시작
+                navBtn.classList.add('nav-attention');
+                setTimeout(() => navBtn.classList.remove('nav-attention'), ATTENTION_MS);
+            }
+            return;
+        }
+        requestAnimationFrame(() => {
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            input.focus({ preventScroll: true });
+        });
+    }
+
+    clearAttention() {
+        clearTimeout(this.attentionTimer);
+        this.attention = null;
+        this.ui.list?.querySelectorAll('.lyr-attention, .lyr-row-attention').forEach(el => {
+            el.classList.remove('lyr-attention', 'lyr-row-attention');
+            delete el.dataset.hint;
+        });
     }
 
     // 구조가 바뀌는 조작(추가/삭제/순서 변경)에서만 쓴다 - 슬라이더 드래그 중 호출하면
@@ -110,6 +169,7 @@ export class LayersFeature {
         eventBus.on('PRESET_ADD_OUTLINE_LAYER', ({ inkHex, opacity }) => {
             this.addOutlineLayer({ inkHex, opacity, fromPreset: true });
         });
+        eventBus.on('LAYER_ATTENTION', ({ layerId }) => this.focusLayerControl(layerId));
         eventBus.on('PRESET_REMOVE_LAYERS', () => {
             let removed = false;
             for (let i = state.layers.length - 1; i >= 0; i--) {
@@ -272,6 +332,7 @@ export class LayersFeature {
         if (!layer || layer.type === 'base') return;
 
         if (action === 'opacity') {
+            if (this.attention && this.attention.layerId === layer.id) this.clearAttention(); // 찾아서 조절하기 시작했으면 강조 끝
             layer.opacity = parseInt(el.value, 10);
             const valSpan = el.closest('.lyr-opacity-row')?.querySelector('.lyr-opacity-val');
             if (valSpan) valSpan.textContent = `${layer.opacity}%`;

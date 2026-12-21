@@ -345,47 +345,218 @@
     background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
 }
 
-/* 7. 🌟 [신규] 2행 - 편집/저장 (팔레트 내용을 "바꾸는" 컨트롤, 위험도별로 색상 분리) */
-.palette-action-edit {
-    flex-wrap: nowrap;
+/* 7. 🌟 머리줄 도구: 보기 방식 + ⋯ 메뉴 */
+.custom-header-tools {
+    display: flex;
+    align-items: center;
+    gap: 6px;
 }
 
-.palette-action-edit .btn-remove-unused {
+/* ⋯ 드롭다운 메뉴 - 파일(내보내기/불러오기)과 초기화처럼 가끔 쓰는 동작을 숨겨둔다 */
+.palette-menu {
+    position: relative;
+}
+
+.palette-menu > summary {
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 28px;
+    padding: 0;
+    font-size: 1.1em;
+    font-weight: 900;
+    line-height: 1;
+    cursor: pointer;
+    user-select: none;
+}
+
+.palette-menu > summary::-webkit-details-marker { display: none; }
+.palette-menu > summary::marker { content: ''; }
+
+.palette-menu[open] > summary {
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+    background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+}
+
+.palette-menu-list {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 50;
+    min-width: 210px;
+    padding: 6px;
+    background: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    animation: palette-menu-in 0.14s ease-out;
+}
+
+@keyframes palette-menu-in {
+    from { opacity: 0; transform: translateY(-4px); }
+    to   { opacity: 1; transform: none; }
+}
+
+.palette-menu-heading {
+    padding: 4px 8px 2px;
+    font-size: 0.7em;
+    font-weight: 800;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+}
+
+.palette-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 8px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 0.82em;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+.palette-menu-item:hover,
+.palette-menu-item:focus-visible {
+    background: var(--bg-surface);
+    outline: none;
+}
+
+.palette-menu-icon {
+    width: 18px;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.palette-menu-item.is-danger { color: var(--accent-danger); }
+.palette-menu-item.is-danger:hover,
+.palette-menu-item.is-danger:focus-visible {
+    background: color-mix(in srgb, var(--accent-danger) 15%, transparent);
+}
+
+.palette-menu-sep {
+    height: 1px;
+    margin: 4px 2px;
+    background: var(--border-color);
+}
+
+/* 8. 🌟 색 정리 - 접을 수 있는 묶음 (팔레트 내용을 "줄이는" 도구들) */
+.palette-tools {
+    margin-bottom: 10px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--bg-surface);
+}
+
+.palette-tools-summary {
+    list-style: none;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 7px 10px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.palette-tools-summary::-webkit-details-marker { display: none; }
+.palette-tools-summary::marker { content: ''; }
+
+.palette-tools-summary::after {
+    content: '▸';
+    margin-left: auto;
+    color: var(--text-secondary);
+    transition: transform 0.2s;
+}
+
+.palette-tools[open] > .palette-tools-summary::after { transform: rotate(90deg); }
+
+.palette-tools-title {
+    font-size: 0.85em;
+    font-weight: 800;
+    color: var(--text-primary);
+}
+
+.palette-tools-sub {
+    font-size: 0.72em;
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+}
+
+.palette-tools-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 2px 10px 10px;
+}
+
+.palette-tool-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.palette-tool-btn {
     flex: 1;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 4px;
+    padding: 7px 6px;
     font-size: 0.8em;
     font-weight: 700;
     white-space: nowrap;
-    padding: 7px 6px;
 }
 
-.palette-action-edit .btn-reset-all,
-.palette-action-edit .btn-export,
-.palette-action-edit .btn-import,
-.palette-action-edit .btn-check-duplicates {
-    flex: 0 0 34px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 7px 0;
-    font-size: 1em;
+.palette-low-usage {
+    font-size: 0.8em;
+    color: var(--text-secondary);
 }
+
+.palette-low-usage-label {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+.palette-low-usage-input {
+    width: 64px;
+    flex: 0 0 64px;
+    padding: 5px 6px;
+    text-align: right;
+}
+
+.palette-low-usage .btn-remove-low {
+    flex: 1;
+    min-width: 0;
+}
+
+.palette-tool-desc {
+    font-size: 0.72em;
+    color: var(--text-secondary);
+    min-height: 0;
+}
+
+.palette-tool-desc:empty { display: none; }
+.palette-tool-desc.has-targets { color: var(--accent-warning); }
 
 /* 위험/성격별 강조색 - 기존 accent 변수를 그대로 재사용해 색상 체계를 유지 */
-.btn-remove-unused { color: var(--accent-warning); border-color: var(--accent-warning); }
-.btn-remove-unused:hover { background: var(--accent-warning); color: #241a10; }
-
-.btn-reset-all { color: var(--accent-danger); border-color: var(--accent-danger); }
-.btn-reset-all:hover { background: var(--accent-danger); color: #fff; }
-
-.btn-export { color: var(--accent-success); border-color: var(--accent-success); }
-.btn-export:hover { background: var(--accent-success); color: #10230f; }
-
-.btn-import { color: var(--accent-primary); border-color: var(--accent-primary); }
-.btn-import:hover { background: var(--accent-primary); color: #fff; }
+.btn-remove-unused,
+.btn-remove-low { color: var(--accent-warning); border-color: var(--accent-warning); }
+.btn-remove-unused:hover,
+.btn-remove-low:hover { background: var(--accent-warning); color: #241a10; }
 
 .btn-check-duplicates { color: #9b59b6; border-color: #9b59b6; }
 .btn-check-duplicates:hover { background: #9b59b6; color: #fff; }

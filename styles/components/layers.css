@@ -235,3 +235,97 @@
     margin-top: 2px;
     cursor: pointer;
 }
+
+/* =========================================
+   🎯 프리셋 적용 직후: 레이어 불투명도 조절값 강조
+========================================= */
+.lyr-row.lyr-row-attention {
+    border-color: var(--accent-primary);
+    animation: lyr-row-attention-glow 1.2s ease-in-out 3;
+}
+
+/* 레이아웃은 그대로 두고(패딩/마진 변경 없음) 바깥 윤곽선 + 배경으로만 강조 */
+.lyr-opacity-row.lyr-attention {
+    position: relative;
+    border-radius: 4px;
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 3px;
+    background: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+    animation: lyr-attention-pulse 1.2s ease-in-out 3;
+}
+
+.lyr-opacity-row.lyr-attention input[type="range"] {
+    accent-color: var(--accent-primary);
+    animation: lyr-attention-thumb 1.2s ease-in-out 3;
+}
+
+.lyr-opacity-row.lyr-attention .lyr-opacity-val {
+    color: var(--accent-primary);
+    font-weight: 800;
+}
+
+/* 말풍선: "여기서 진하기를 조절하세요" */
+.lyr-opacity-row.lyr-attention::after {
+    content: attr(data-hint);
+    position: absolute;
+    left: -4px;
+    bottom: calc(100% + 8px);
+    z-index: 5;
+    padding: 4px 10px;
+    border-radius: 12px;
+    background: var(--accent-primary);
+    color: #1e1e2e;
+    font-size: 0.75rem;
+    font-weight: 800;
+    white-space: nowrap;
+    transform-origin: left bottom;
+    pointer-events: none;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    animation: lyr-attention-bubble 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) both,
+               lyr-attention-bob 1.2s ease-in-out 0.4s 4;
+}
+
+@keyframes lyr-row-attention-glow {
+    0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-primary) 0%, transparent); }
+    50%      { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-primary) 35%, transparent); }
+}
+
+@keyframes lyr-attention-pulse {
+    0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-primary) 0%, transparent); }
+    50%      { box-shadow: 0 0 0 10px color-mix(in srgb, var(--accent-primary) 30%, transparent); }
+}
+
+@keyframes lyr-attention-thumb {
+    0%, 100% { filter: none; }
+    50%      { filter: drop-shadow(0 0 6px var(--accent-primary)); }
+}
+
+@keyframes lyr-attention-bubble {
+    from { opacity: 0; transform: translateY(6px) scale(0.85); }
+    to   { opacity: 1; transform: none; }
+}
+
+@keyframes lyr-attention-bob {
+    0%, 100% { transform: none; }
+    50%      { transform: translateY(-3px); }
+}
+
+/* 모바일: 레이어가 들어있는 탭 버튼을 반짝여서 알려준다 */
+.nav-btn.nav-attention {
+    animation: nav-attention-blink 0.9s ease-in-out 5;
+}
+
+@keyframes nav-attention-blink {
+    0%, 100% { box-shadow: none; transform: none; }
+    50%      { box-shadow: 0 0 0 3px var(--accent-primary); transform: translateY(-2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lyr-row.lyr-row-attention,
+    .lyr-opacity-row.lyr-attention,
+    .lyr-opacity-row.lyr-attention input[type="range"],
+    .lyr-opacity-row.lyr-attention::after,
+    .nav-btn.nav-attention {
+        animation: none;
+    }
+}

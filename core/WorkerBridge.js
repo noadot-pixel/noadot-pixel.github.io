@@ -20,6 +20,9 @@ export class WorkerBridge {
         this.conversionTimer = null;
         this.isWorkerBusy = false;
         this.hasPendingRequest = false;
+        // 🌟 워커가 바쁠 때 들어온 색 추출 요청은 버리지 않고 줄 세워 뒀다가 끝나는 대로 돌린다
+        // (예전엔 조용히 무시돼서 버튼이 "추출 중..."에 멈춘 채 남았음)
+        this.kmeansQueue = [];
 
         // 🌟 [성능] state.originalImageData가 실제로 바뀐 시점만 추적해서,
         // 슬라이더 조작 등으로 발생하는 변환마다 전체 원본 픽셀 버퍼를 재전송하지 않도록 함.
@@ -58,6 +61,15 @@ export class WorkerBridge {
                     eventBus.emit('OUTLINE_LAYER_FAILED', { layerId: payload.layerId, requestId: payload.requestId, message });
                     return;
                 }
+                // 색 추출 실패는 화면(변환 결과)을 건드릴 일이 아니다 - 요청한 쪽에만 알리고 다음 작업으로
+                if (payload.requestType === 'extractKMeans') {
+                    console.error(`[Worker Error] 색 추출 실패: ${message}`);
+                    this.isWorkerBusy = false;
+                    state.isConverting = false;
+                    eventBus.emit('KMEANS_EXTRACTION_FAILED', { requestId: payload.requestId, message });
+                    this.runNextQueuedJob();
+                    return;
+                }
 
                 console.error(`[Worker Error] ${message}`);
                 this.isWorkerBusy = false;
@@ -84,16 +96,14 @@ export class WorkerBridge {
                     });
 
                     // 🚀 [필수 복구 2] 워커가 바쁠 때 슬라이더를 움직여서 밀려있던 주문(Pending) 다시 돌리기!
-                    if (this.hasPendingRequest) {
-                        this.hasPendingRequest = false;
-                        this.triggerConversion(true); 
-                    }
+                    this.runNextQueuedJob();
                     break;
 
                 case 'kmeansExtractionResult':
                     state.isConverting = false;
                     this.isWorkerBusy = false;
                     eventBus.emit('KMEANS_EXTRACTION_COMPLETE', payload);
+                    this.runNextQueuedJob();
                     break;
 
                 case 'recommendationResult':
@@ -149,26 +159,12 @@ export class WorkerBridge {
         });
 
         eventBus.on('REQUEST_KMEANS_EXTRACTION', (payload) => {
-            // 🌟 [핵심 변경] 무조건 1번(원본 이미지)을 보냅니다.
-            const targetData = state.originalImageData;
-            if (!targetData || this.isWorkerBusy) return;
-            
-            state.isConverting = true;
-            this.isWorkerBusy = true;
-            
-            // 🌟 워커가 2번(리사이즈) 상태로 만들 수 있도록 현재 사이즈 옵션 동봉!
-            const kmeansOptions = {
-                ...payload.options,
-                scaleWidth: state.resizeWidth,
-                scaleHeight: state.resizeHeight,
-                resizeMode: state.resizeMode || 'average'
-            };
-
-            this.worker.postMessage({
-                type: 'extractKMeans',
-                imageData: targetData, 
-                options: kmeansOptions 
-            });
+            if (!state.originalImageData) {
+                eventBus.emit('KMEANS_EXTRACTION_FAILED', { requestId: payload?.requestId, message: 'no image' });
+                return;
+            }
+            if (this.isWorkerBusy) { this.kmeansQueue.push(payload); return; }
+            this.startKmeansExtraction(payload);
         });
         eventBus.on('REQUEST_DOWNLOAD_WORKER', (payload) => {
             this.downloadWorker.postMessage(payload);
@@ -203,6 +199,48 @@ export class WorkerBridge {
                     scaleHeight: height
                 }
             });
+        });
+    }
+
+    // 워커 작업 하나가 끝날 때마다: 밀린 색 추출 요청 → 밀린 변환 요청 순으로 처리
+    runNextQueuedJob() {
+        if (this.isWorkerBusy) return;
+        if (this.kmeansQueue.length > 0) {
+            if (!state.originalImageData) {
+                this.kmeansQueue.splice(0).forEach(p => eventBus.emit('KMEANS_EXTRACTION_FAILED', { requestId: p?.requestId, message: 'no image' }));
+            } else {
+                this.startKmeansExtraction(this.kmeansQueue.shift());
+                return;
+            }
+        }
+        if (this.hasPendingRequest) {
+            this.hasPendingRequest = false;
+            this.triggerConversion(true);
+        }
+    }
+
+    startKmeansExtraction(payload) {
+        // 🌟 [핵심 변경] 무조건 1번(원본 이미지)을 보냅니다.
+        const targetData = state.originalImageData;
+        state.isConverting = true;
+        this.isWorkerBusy = true;
+
+        // 🌟 워커가 2번(리사이즈) 상태로 만들 수 있도록 현재 사이즈 옵션 동봉!
+        const { usePipeline, ...extractOptions } = payload.options || {};
+        const kmeansOptions = {
+            ...extractOptions,
+            scaleWidth: state.resizeWidth,
+            scaleHeight: state.resizeHeight,
+            resizeMode: state.resizeMode || 'average'
+        };
+        // 🌟 [프리셋] 리사이즈 → 색상 보정 → (켜져 있으면) 셀 쉐이딩까지 거친 이미지에서 색을 뽑게 한다
+        if (usePipeline) kmeansOptions.pipelineOptions = buildConversionOptions(state);
+
+        this.worker.postMessage({
+            type: 'extractKMeans',
+            requestId: payload.requestId,
+            imageData: targetData,
+            options: kmeansOptions
         });
     }
 

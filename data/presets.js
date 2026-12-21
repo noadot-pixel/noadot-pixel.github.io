@@ -5,6 +5,8 @@
 //   0) 이전에 프리셋이 자동으로 추가했던 색/레이어 정리 (사용자가 직접 넣은 건 그대로)
 //   1) 리사이징  2) 색상 및 톤  3) 셀 쉐이딩 / 디더링  4) 후처리   → 변환 완료까지 대기
 //   5) (색 추가가 가능한 팔레트만) 최적화 기반 색 추가 kmeansAdd색   → 다시 변환 완료까지 대기
+//      색은 "리사이즈 → 색상·톤 → (켜져 있으면) 셀 쉐이딩"까지 거친 이미지에서 K-Means로 뽑는다
+//      = 리사이징 다음 색 추가, 셀 쉐이딩이 있으면 셀 쉐이딩 다음 색 추가
 //   6) 외곽선 레이어 추가 - 잉크 색 = 등록된 색(기본 팔레트 + 추가 색) 중 R·G·B가 고르고 값이 가장 낮은 색
 //      (가장 어두운 무채색, 보통 검정), 불투명도 opacity%
 //
@@ -35,7 +37,8 @@ export const PRESET_CATEGORIES = [
                 algoTrack: 'simple', algoModelA: 'ciede2000-d65', saturationSlider: 120,
                 celShadingApply: true, celShadingLevelsSlider: 128,
                 useDitherDenoise: true, ditherDenoiseStrength: 10
-            }
+            },
+            kmeansAdd: 128
         },
         variants: sizeVariants('quick-hq')
     },
@@ -68,7 +71,7 @@ export const PRESET_CATEGORIES = [
                 algoTrack: 'simple', algoModelA: 'ciede2000-d65',
                 celShadingApply: true, celShadingLevelsSlider: 64
             },
-            kmeansAdd: 64
+            kmeansAdd: 128
         },
         cover: 1,
         variants: [2, 3, 4, 8].map(n => ({
@@ -88,7 +91,7 @@ export const PRESET_CATEGORIES = [
             resize: { resizeMode: 'average' },
             conversion: { algoTrack: 'simple', algoModelA: 'ciede2000-d65' },
             kmeansAdd: 128,
-            outlineLayer: { opacity: 10 }
+            outlineLayer: { opacity: 30 }
         },
         variants: sizeVariants('highlight-layer')
     },
@@ -103,7 +106,7 @@ export const PRESET_CATEGORIES = [
             resize: { resizeMode: 'average' },
             conversion: { algoTrack: 'simple', algoModelA: 'ciede2000', useMicroDither: true },
             kmeansAdd: 128,
-            outlineLayer: { opacity: 10 }
+            outlineLayer: { opacity: 30 }
         },
         cover: 1,
         variants: [

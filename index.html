@@ -17,6 +17,54 @@
 
     <title>NoaDot: Revive!</title>
 
+    <!-- 첫 화면이 그려지기 전에 테마/언어를 적용 (로딩 화면 색·문구용) -->
+    <script src="core/boot.js"></script>
+
+    <!-- 🌟 로딩 화면: 외부 CSS가 늦게 와도 바로 보이도록 여기 인라인으로 둔다 -->
+    <style>
+        html.is-booting, html.is-booting body { overflow: hidden; }
+        html.is-booting { background: #1e1e2e; }
+        html.is-booting[data-theme="light"] { background: #f4f5f7; }
+        #boot-loader {
+            position: fixed; inset: 0; z-index: 2147483647;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+            background: #1e1e2e; color: #cdd6f4;
+            font-family: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+            transition: opacity 0.35s ease, visibility 0.35s ease;
+        }
+        html[data-theme="light"] #boot-loader { background: #f4f5f7; color: #4c4f69; }
+        #boot-loader.is-done { opacity: 0; visibility: hidden; pointer-events: none; }
+        .boot-pixels { display: grid; grid-template-columns: repeat(3, 14px); gap: 4px; }
+        .boot-pixels i {
+            width: 14px; height: 14px; border-radius: 2px; background: #cba6f7;
+            animation: boot-pixel 1.2s ease-in-out infinite;
+        }
+        .boot-pixels i:nth-child(1) { animation-delay: 0s; }
+        .boot-pixels i:nth-child(2) { animation-delay: 0.1s; background: #f5c2e7; }
+        .boot-pixels i:nth-child(3) { animation-delay: 0.2s; background: #89b4fa; }
+        .boot-pixels i:nth-child(4) { animation-delay: 0.7s; background: #89b4fa; }
+        .boot-pixels i:nth-child(5) { animation-delay: 0.6s; background: #a6e3a1; }
+        .boot-pixels i:nth-child(6) { animation-delay: 0.3s; background: #f9e2af; }
+        .boot-pixels i:nth-child(7) { animation-delay: 0.6s; background: #f5c2e7; }
+        .boot-pixels i:nth-child(8) { animation-delay: 0.5s; background: #fab387; }
+        .boot-pixels i:nth-child(9) { animation-delay: 0.4s; }
+        @keyframes boot-pixel {
+            0%, 100% { transform: scale(0.55); opacity: 0.35; }
+            40%      { transform: scale(1);    opacity: 1; }
+        }
+        .boot-title { font-size: 1.35rem; font-weight: 900; letter-spacing: 0.04em; }
+        .boot-title span { color: #cba6f7; }
+        html[data-theme="light"] .boot-title span { color: #8839ef; }
+        .boot-text { font-size: 0.85rem; opacity: 0.7; }
+        .boot-text [lang] { display: none; }
+        html[data-lang="ko"] .boot-text [lang="ko"],
+        html[data-lang="en"] .boot-text [lang="en"] { display: inline; }
+        html:not([data-lang="en"]) .boot-text [lang="ko"] { display: inline; }
+        @media (prefers-reduced-motion: reduce) {
+            .boot-pixels i { animation: none; opacity: 1; transform: none; }
+        }
+    </style>
+
     <link rel="stylesheet" href="styles/variables.css">
     <link rel="stylesheet" href="styles/reset.css">
     <link rel="stylesheet" href="styles/layout.css">
@@ -37,6 +85,12 @@
     <script src="core/firebase-init.js"></script>
 </head>
 <body>
+    <div id="boot-loader" role="status" aria-live="polite">
+        <div class="boot-pixels" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="boot-title">Noa<span>Dot</span></div>
+        <div class="boot-text"><span lang="ko">화면을 불러오는 중…</span><span lang="en">Loading…</span></div>
+    </div>
+
     <div id="app-root"></div>
 
     <script type="module" src="app.js"></script>

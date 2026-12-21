@@ -88,8 +88,8 @@ let cachedOriginal = null;
 
 // 🌟 [정리] 'convert'와 (중복 색상 검사 팝업의) 'previewConvert'가 완전히 같은 파이프라인을
 // 타므로, 중복 작성 대신 공용 함수로 뽑아서 재사용한다.
-function runConversionPipeline(original, options) {
-    // 캐시된 원본은 절대 직접 변형하지 않도록 매 변환마다 작업용 사본을 만든다.
+// [Step 1~2] 리사이즈 + 투명도 컷오프. 캐시된 원본은 절대 직접 변형하지 않도록 작업용 사본을 만든다.
+function resizeAndFlatten(original, options) {
     let currentImage = new ImageData(new Uint8ClampedArray(original.data), original.width, original.height);
 
     if (options.scaleWidth && options.scaleHeight) {
@@ -98,7 +98,29 @@ function runConversionPipeline(original, options) {
     }
 
     // 🌟 [Step 2] 투명도 컷오프 (핵심!): 리사이징으로 형태가 잡힌 직후 찌꺼기를 날려버립니다.
-    currentImage = flattenAlpha(currentImage, 128);
+    return flattenAlpha(currentImage, 128);
+}
+
+// [Step 3~5] 팔레트 매칭 직전까지: 잡티 제거 → 색상·톤 보정 → 셀 쉐이딩.
+// 🌟 [프리셋] 'extractKMeans'가 pipelineOptions를 받으면 이 지점의 이미지에서 색을 뽑는다
+// (리사이즈 다음, 셀 쉐이딩이 켜져 있으면 셀 쉐이딩 다음 = 매칭 단계가 실제로 보게 될 색).
+function applyPreMatchingStages(currentImage, options) {
+    if (options.useDitherDenoise && options.ditherDenoiseStrength > 0) {
+        currentImage = applyDitherDenoise(currentImage, options.ditherDenoiseStrength);
+    }
+
+    currentImage = preprocessImageData(currentImage, options);
+
+    // 🌟 [셀 쉐이딩] 팔레트 매칭 전에 원본 색 자체를 대표색 N개로 미리 단순화 - 활성화 시
+    // matchColorAndDither가 이미 평평해진 면을 매칭하므로 디더링이 사실상 불필요해진다.
+    if (options.celShading && options.celShading.apply) {
+        currentImage = applyCelShading(currentImage, options.celShading);
+    }
+    return currentImage;
+}
+
+function runConversionPipeline(original, options) {
+    let currentImage = resizeAndFlatten(original, options);
 
     const pureColorCounts = {};
     const pData = currentImage.data;
@@ -111,17 +133,7 @@ function runConversionPipeline(original, options) {
         }
     }
 
-    if (options.useDitherDenoise && options.ditherDenoiseStrength > 0) {
-        currentImage = applyDitherDenoise(currentImage, options.ditherDenoiseStrength);
-    }
-
-    currentImage = preprocessImageData(currentImage, options);
-
-    // 🌟 [셀 쉐이딩] 팔레트 매칭 전에 원본 색 자체를 대표색 N개로 미리 단순화 - 활성화 시
-    // matchColorAndDither가 이미 평평해진 면을 매칭하므로 디더링이 사실상 불필요해진다.
-    if (options.celShading && options.celShading.apply) {
-        currentImage = applyCelShading(currentImage, options.celShading);
-    }
+    currentImage = applyPreMatchingStages(currentImage, options);
 
     const activePalette = buildActivePalette(options);
     // 🌟 주석 처리되어 있던 대망의 디더링 매칭 코어 부활!
@@ -223,20 +235,26 @@ self.onmessage = (e) => {
             
             let currentImage = imageData;
 
-            // 🌟 1. 리사이징 수행 (1번 원본 -> 2번 순수 축소본으로 변신!)
-            if (options.scaleWidth && options.scaleHeight) {
-                const resizeMode = options.resizeMode || 'center';
-                currentImage = smartResize(currentImage, options.scaleWidth, options.scaleHeight, resizeMode);
+            if (options.pipelineOptions) {
+                // 🌟 [프리셋] 변환 파이프라인과 똑같이 리사이즈 → 잡티 제거·색상 보정 → 셀 쉐이딩까지 거친 이미지에서 추출
+                currentImage = resizeAndFlatten(currentImage, options.pipelineOptions);
+                currentImage = applyPreMatchingStages(currentImage, options.pipelineOptions);
+            } else {
+                // 🌟 1. 리사이징 수행 (1번 원본 -> 2번 순수 축소본으로 변신!)
+                if (options.scaleWidth && options.scaleHeight) {
+                    const resizeMode = options.resizeMode || 'center';
+                    currentImage = smartResize(currentImage, options.scaleWidth, options.scaleHeight, resizeMode);
+                }
+
+                // 2. 투명도 찌꺼기 제거
+                currentImage = flattenAlpha(currentImage, 128);
             }
-            
-            // 2. 투명도 찌꺼기 제거
-            currentImage = flattenAlpha(currentImage, 128);
 
             // 3. 2번 이미지를 바탕으로 K-Means++ 가동!
             const extractedColors = extractExactKMeansPalette(currentImage, options.colorCount, options);
 
             // 4. 브릿지로 추출된 순수 색상 배달
-            self.postMessage({ type: 'kmeansExtractionResult', colors: extractedColors });
+            self.postMessage({ type: 'kmeansExtractionResult', colors: extractedColors, requestId: e.data.requestId });
         }
 
     } catch (err) {

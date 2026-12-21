@@ -146,3 +146,19 @@
 .kmeans-btn-usage:hover {
     background: linear-gradient(145deg, #2ecc71, #27ae60);
 }
+/* 🔗 슬라이더 연동 상태 줄 */
+.kmeans-sync-status {
+    margin-top: 6px;
+    font-size: 0.8em;
+    font-weight: 700;
+    color: var(--text-secondary);
+}
+
+.kmeans-sync-status:empty { display: none; }
+.kmeans-sync-status.is-live { color: var(--accent-primary); }
+
+/* 지금 슬라이더와 연동된 방식의 버튼 */
+.kmeans-btn.is-live {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 2px;
+}

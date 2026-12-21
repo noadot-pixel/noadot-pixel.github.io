@@ -83,7 +83,7 @@ class NoaDotApp {
             // 오른쪽 패널 기능 제목 접기/펼치기 상태 복원
             initCollapsibleSections(document.getElementById('slot-sidebar'));
 
-            setTimeout(() => { // 헤더 HTML이 완전히 로드된 직후에 버튼을 찾습니다
+            { // 헤더 HTML은 initAppShell에서 이미 다 붙은 뒤라 바로 찾을 수 있다 (예전엔 500ms 기다렸음)
                 const themeBtn = document.getElementById('themeToggleBtn');
                 if (themeBtn) {
                     // 브라우저 저장소에서 이전 테마 불러오기 (기본값: dark)
@@ -103,10 +103,10 @@ class NoaDotApp {
                         console.log(`🎨 테마가 [${newTheme.toUpperCase()}] 모드로 변경되었습니다!`);
                     });
                 }
-            }, 500);
+            }
 
-            setTimeout(() => {
-                // 1. 처음 화면 켜질 때 텍스트 싹 번역하기
+            {
+                // 1. 처음 화면 켜질 때 텍스트 싹 번역하기 (로딩 화면이 걷히기 전에 끝내서 번역 전 글자가 안 보이게)
                 updateDOMTranslations();
 
                 // 2. 라디오 버튼 초기값 맞추기
@@ -119,13 +119,31 @@ class NoaDotApp {
                         setLanguage(e.target.value);
                     });
                 });
-            }, 500);
+            }
 
             console.log("✅ 모든 로직 및 워커 기동 성공! NoaDot v7.0 정상 작동 중.");
         } catch (error) {
             console.error("🚨 로직 기동 중 에러 발생 (import 경로를 확인하세요!):", error);
+        } finally {
+            hideBootLoader();
         }
     }
+}
+
+// 🌟 로딩 화면 걷어내기 - HTML 조립 + 기능 연결 + 번역까지 끝난 뒤, 그 상태가 한 번 그려지고 나서 페이드아웃
+function hideBootLoader() {
+    const loader = document.getElementById('boot-loader');
+    const finish = () => {
+        document.documentElement.classList.remove('is-booting');
+        if (!loader) return;
+        loader.classList.add('is-done');
+        const remove = () => loader.remove();
+        loader.addEventListener('transitionend', remove, { once: true });
+        setTimeout(remove, 600); // transitionend가 안 오는 환경 대비
+    };
+    const fontsReady = document.fonts?.ready || Promise.resolve();
+    Promise.race([fontsReady, new Promise(r => setTimeout(r, 1500))])
+        .then(() => requestAnimationFrame(() => requestAnimationFrame(finish)));
 }
 
 window.onload = () => {
