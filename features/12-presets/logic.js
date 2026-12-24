@@ -1050,8 +1050,7 @@ export class PresetFeature {
         const r = {
             resizeMode: state.resizeMode || 'average',
             scaleMode: state.scaleMode === 'ratio' ? 'ratio' : 'pixel',
-            exportScale: Number(state.exportScale) || 1,
-            exportUploadSafe: !!state.exportUploadSafe
+            exportScale: Number(state.exportScale) || 1
         };
         if (r.scaleMode === 'ratio') {
             const divisor = parseInt(document.getElementById('scaleSlider')?.value, 10);
@@ -1152,7 +1151,6 @@ export class PresetFeature {
         }
         if (r.scaleMode === 'pixel' || r.scaleMode === 'ratio') this.setControl('scaleModeSelect', 'select', r.scaleMode);
         if (r.exportScale !== undefined) this.setControl('exportScaleSlider', 'range', r.exportScale);
-        if (r.exportUploadSafe !== undefined) this.setControl('chkUploadSafe', 'checkbox', r.exportUploadSafe);
 
         if (!state.originalImageData) return; // 프리셋 구역은 이미지가 있을 때만 보이므로 보통은 안 걸린다
         if (r.scaleMode === 'ratio' && r.ratioDivisor) {

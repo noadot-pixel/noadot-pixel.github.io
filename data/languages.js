@@ -172,12 +172,9 @@ export const translations = {
         "label_height_px": "높이 (px)",
         "label_scale_ratio": "축소 배율",
         "label_export_scale": "💾 출력 배율 (다운로드용)",
-        "label_upload_safe": "커뮤니티 업로드용 화질 보존",
-        "desc_upload_safe": "아카라이브처럼 이미지를 WebP로 다시 압축하고 가로 1280px로 줄이는 곳에서도 도트가 덜 깨지는 배율로 저장합니다.",
-        "msg_upload_safe_aligned": "→ {scale}x ({w}×{h})로 저장 · 도트 한 칸이 압축 블록(8px)에 딱 맞음",
-        "msg_upload_safe_raise": "→ {scale}x ({w}×{h})로 저장 · 출력 배율을 8x로 올리면 압축 손상이 가장 적어요",
-        "msg_upload_safe_too_wide": "→ {scale}x ({w}×{h})로 저장 · 8x는 가로 {max}px를 넘어 사이트에서 줄어들기 때문에, 그다음으로 덜 깨지는 배율을 골랐어요",
-        "msg_upload_safe_over_max": "→ 1x ({w}×{h}) · 이미지 가로가 {max}px보다 커서 사이트에서 줄어듭니다. 변환 크기를 줄여 주세요",
+        "msg_export_size": "→ {w}×{h}로 저장",
+        "msg_export_wide": "가로 {max}px가 넘으면 일부 사이트에서 줄어들어 도트가 흐려질 수 있어요 ({fit}x 이하면 안 넘어요)",
+        "msg_export_too_wide": "가로 {max}px가 넘으면 일부 사이트에서 줄어들어 도트가 흐려질 수 있어요",
 
         // 변환옵션 - 엔진
         "sec_engine": "변환 옵션",
@@ -581,12 +578,9 @@ export const translations = {
         "label_height_px": "Height (px)",
         "label_scale_ratio": "Scale Ratio",
         "label_export_scale": "💾 Export Scale (For Download)",
-        "label_upload_safe": "Keep quality for community uploads",
-        "desc_upload_safe": "Saves at a scale that survives sites which re-compress images to WebP and shrink them to 1280px wide.",
-        "msg_upload_safe_aligned": "→ Saves at {scale}x ({w}×{h}) · each pixel fits the 8px compression block exactly",
-        "msg_upload_safe_raise": "→ Saves at {scale}x ({w}×{h}) · raise the export scale to 8x for the least compression damage",
-        "msg_upload_safe_too_wide": "→ Saves at {scale}x ({w}×{h}) · 8x would exceed {max}px and get shrunk by the site, so the next safest scale was used",
-        "msg_upload_safe_over_max": "→ 1x ({w}×{h}) · the image is wider than {max}px and will be shrunk by the site. Reduce the conversion size",
+        "msg_export_size": "→ Saves at {w}×{h}",
+        "msg_export_wide": "Some sites shrink images wider than {max}px, which can blur pixels ({fit}x or lower stays within it)",
+        "msg_export_too_wide": "Some sites shrink images wider than {max}px, which can blur pixels",
 
         //변환 옵션(color engine)
         "sec_engine": "Conversion Options",

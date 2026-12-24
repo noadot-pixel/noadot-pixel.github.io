@@ -5,7 +5,6 @@ import JSZip from 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 // 바뀌어서 더 이상 여기서 팔레트 최근접 매칭을 할 필요가 없어졌다. encodeYouPixelsV2 하나로 대체.
 import { encodeYouPixelsV2 } from '../data/uplace-file-format.js';
 import { threeplaceBlueprintPalette } from '../data/palettes.js';
-import { pickUploadSafeScale } from '../core/upload-safe-scale.js';
 
 const rgbToHex = (r, g, b) => '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('').toUpperCase();
 
@@ -160,11 +159,7 @@ self.onmessage = async (e) => {
     }
 
     // 🌟 작업 시작 전, 배율이 있다면 원본 이미지를 먼저 뻥튀기합니다!
-    let scale = parseInt(options.exportScale, 10) || 1;
-    // 🌟 업로드용 화질 보존: 커뮤니티의 WebP 재압축/1280px 축소를 버티는 배율로 바꿔서 저장
-    if (options.exportUploadSafe && scale > 1) {
-        scale = pickUploadSafeScale(imageData.width, scale);
-    }
+    const scale = parseInt(options.exportScale, 10) || 1;
     if (scale > 1) {
         imageData = scaleImageData(imageData, scale);
     }
@@ -460,8 +455,7 @@ self.onmessage = async (e) => {
             const canvas = new OffscreenCanvas(width, height);
             canvas.getContext('2d').putImageData(imageData, 0, 0);
             const blob = await canvas.convertToBlob({ type: 'image/png' });
-            const suffix = options.exportUploadSafe && (parseInt(options.exportScale, 10) || 1) > 1 ? `_upload${scale}x` : '';
-            self.postMessage({ status: 'success', blob: blob, fileName: `NOADOT_${timestamp}${suffix}.png` });
+            self.postMessage({ status: 'success', blob: blob, fileName: `NOADOT_${timestamp}.png` });
         }
 
     } catch (err) {

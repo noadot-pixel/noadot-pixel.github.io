@@ -77,26 +77,10 @@
 }
 
 /* 출력 배율 2x 이상에서만 보이는 "업로드용 화질 보존" */
-.resizer-upload-safe {
-    margin-top: 10px;
+.resizer-export-note {
+    margin: 6px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--accent-primary);
 }
-.resizer-upload-safe[hidden] { display: none; }
-.control-group .resizer-upload-safe-label { /* sidebar.css의 .control-group label(양끝 정렬)을 덮어쓴다 */
-    display: flex;
-    justify-content: flex-start;
-    align-items: center;
-    gap: 6px;
-    cursor: pointer;
-    font-weight: 600;
-    color: var(--text-main);
-}
-.resizer-upload-safe-label input { accent-color: var(--accent-primary); }
-.resizer-upload-safe-desc,
-.resizer-upload-safe-note {
-    margin: 4px 0 0;
-    font-size: 0.8em;
-    line-height: 1.4;
-    color: var(--text-secondary, #888);
-}
-.resizer-upload-safe-note:empty { display: none; }
-.resizer-upload-safe-note { color: var(--accent-primary); }
+.resizer-export-note:empty { display: none; }

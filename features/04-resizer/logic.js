@@ -1,6 +1,5 @@
 import { eventBus } from '../../core/EventBus.js';
 import { state, t } from '../../core/state.js';
-import { pickUploadSafeScale, UPLOAD_MAX_WIDTH } from '../../core/upload-safe-scale.js';
 import { ImageResizerUI } from './ui.js';
 
 // 🌟 마지막으로 쓰던 조절 방식(픽셀/비율)을 언어, 팔레트 설정과 같은 방식(localStorage)으로 기억합니다.
@@ -27,9 +26,7 @@ export class ImageResizerFeature {
 
         this.exportSlider = document.getElementById('exportScaleSlider');
         this.exportValue = document.getElementById('exportScaleValue');
-        this.uploadSafeGroup = document.getElementById('uploadSafeGroup');
-        this.uploadSafeCheck = document.getElementById('chkUploadSafe');
-        this.uploadSafeNote = document.getElementById('uploadSafeNote');
+        this.exportNote = document.getElementById('exportSizeNote');
 
         this.initEvents();
         this.initBusListeners();
@@ -188,16 +185,10 @@ export class ImageResizerFeature {
                 const val = parseInt(e.target.value, 10);
                 this.exportValue.textContent = `${val}x`;
                 state.exportScale = val; 
-                this.updateUploadSafeUI();
+                this.updateExportNote();
             });
         }
 
-        if (this.uploadSafeCheck) {
-            this.uploadSafeCheck.addEventListener('change', (e) => {
-                state.exportUploadSafe = e.target.checked;
-                this.updateUploadSafeUI();
-            });
-        }
     }
 
     initBusListeners() {
@@ -213,30 +204,26 @@ export class ImageResizerFeature {
             if (payload.stats) {
                 this.ui.updateStatsDisplay(payload.stats);
             }
-            this.updateUploadSafeUI();
+            this.updateExportNote();
         });
-        eventBus.on('LANGUAGE_CHANGED', () => this.updateUploadSafeUI());
+        eventBus.on('LANGUAGE_CHANGED', () => this.updateExportNote());
     }
 
-    // 🌟 "업로드용 화질 보존": 출력 배율 2x 이상일 때만 보이고, 켜면 실제로 저장될 배율/크기를 알려준다
-    updateUploadSafeUI() {
-        if (!this.uploadSafeGroup) return;
-        const requested = parseInt(state.exportScale, 10) || 1;
-        this.uploadSafeGroup.hidden = requested < 2;
-        if (this.uploadSafeCheck) this.uploadSafeCheck.checked = !!state.exportUploadSafe;
-        if (!this.uploadSafeNote) return;
-
+    // 🌟 저장될 크기를 알려주고, 가로가 1280px를 넘으면 사이트에서 줄어들 수 있다고 경고한다 (배율은 바꾸지 않는다)
+    updateExportNote() {
+        if (!this.exportNote) return;
         const img = state.latestConversionData;
-        if (requested < 2 || !state.exportUploadSafe || !img) {
-            this.uploadSafeNote.textContent = '';
+        if (!img) {
+            this.exportNote.textContent = '';
             return;
         }
-        const scale = pickUploadSafeScale(img.width, requested);
-        const params = { scale, w: img.width * scale, h: img.height * scale, max: UPLOAD_MAX_WIDTH };
-        let key = 'msg_upload_safe_aligned';
-        if (scale % 8 !== 0) key = img.width * 8 > UPLOAD_MAX_WIDTH ? 'msg_upload_safe_too_wide' : 'msg_upload_safe_raise';
-        if (img.width > UPLOAD_MAX_WIDTH) key = 'msg_upload_safe_over_max';
-        this.uploadSafeNote.textContent = t(key, params);
+        const scale = parseInt(state.exportScale, 10) || 1;
+        const max = 1280;
+        const fit = Math.floor(max / img.width);
+        const params = { w: img.width * scale, h: img.height * scale, max, fit };
+        let text = t('msg_export_size', params);
+        if (params.w > max) text += ' · ' + t(fit >= 1 ? 'msg_export_wide' : 'msg_export_too_wide', params);
+        this.exportNote.textContent = text;
     }
 
     updateStateAndConvert() {

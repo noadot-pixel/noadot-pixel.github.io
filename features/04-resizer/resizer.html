@@ -75,14 +75,7 @@
                 <span id="exportScaleValue" class="resizer-val-export">1x</span>
             </label>
             <input type="range" id="exportScaleSlider" min="1" max="10" value="1" step="1" class="resizer-slider">
-            <div id="uploadSafeGroup" class="resizer-upload-safe" hidden>
-                <label class="resizer-upload-safe-label">
-                    <input type="checkbox" id="chkUploadSafe">
-                    <span data-i18n="label_upload_safe">화질 보존</span>
-                </label>
-                <p class="resizer-upload-safe-desc" data-i18n="desc_upload_safe">웹에서 이미지를 WebP로 다시 압축해도 도트가 덜 깨지는 배율로 저장합니다.</p>
-                <p id="uploadSafeNote" class="resizer-upload-safe-note" aria-live="polite"></p>
-            </div>
+            <p id="exportSizeNote" class="resizer-export-note" aria-live="polite"></p>
         </div>
     </fieldset>
     </details>

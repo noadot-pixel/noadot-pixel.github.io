@@ -397,8 +397,7 @@ export class ImageViewerFeature {
                 place3X: getVal(['place3X', 'm-place3X'], 0),
                 place3Y: getVal(['place3Y', 'm-place3Y'], 0),
 
-                exportScale: state.exportScale || 1,
-                exportUploadSafe: !!state.exportUploadSafe
+                exportScale: state.exportScale || 1
             };
 
             const chkDlBplace = document.getElementById('chkDlBplace');
