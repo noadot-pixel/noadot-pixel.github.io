@@ -1,7 +1,8 @@
 # NoaDot
 
 이미지를 픽셀 아트 사이트용 도트로 바꿔 주는 브라우저 변환기입니다.
-GeoPixels · Wplace · Youplace · Bplace · 3Place · NoaPlace 팔레트를 지원합니다.
+[GeoPixels](https://www.geopixels.net/) · [Wplace](https://wplace.live/) · [Youplace](https://youplace.live/) ·
+[Bplace](https://bplace.art/) · [3Place](https://3place.world/) · [NoaPlace](https://place.keibot.net/) 팔레트를 지원합니다.
 
 👉 https://noadot-pixel.github.io/
 
