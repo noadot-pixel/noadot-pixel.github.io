@@ -87,6 +87,15 @@
     box-shadow: 0 2px 4px rgba(0,0,0,0.2);
 }
 
+/* 로고 이미지가 없는 사이트는 글자 아이콘 (모양은 wdot-icon과 같고 색만 다르게) */
+.wdot-icon.site-icon-noaplace {
+    border-radius: 6px;
+    background: linear-gradient(145deg, #6b50f6, #cb007a);
+}
+.text-icon-link:hover .wdot-icon.site-icon-noaplace {
+    background: linear-gradient(145deg, #4d31b8, #a50e1e);
+}
+
 /* ==========================================
    🌟 3. 테마 토글 버튼 스타일
 ========================================== */

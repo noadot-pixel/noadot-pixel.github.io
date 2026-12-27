@@ -838,3 +838,34 @@
     border-color: #04D0E2;
     box-shadow: 0 0 8px rgba(4, 208, 226, 0.4);
 }
+/* 🔗 팔레트 바로가기 링크로 열었을 때 안내 (core/palette-link.js) */
+.palette-link-toast {
+    position: fixed;
+    left: 50%;
+    top: 70px;
+    transform: translateX(-50%);
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: min(640px, calc(100vw - 24px));
+    padding: 10px 12px 10px 16px;
+    border: 1px solid var(--accent-primary);
+    border-radius: 10px;
+    background: var(--bg-panel);
+    color: var(--text-main);
+    font-size: 0.85rem;
+    font-weight: 600;
+    line-height: 1.4;
+    box-shadow: var(--shadow-lg);
+    transition: opacity 0.5s ease;
+}
+.palette-link-toast.is-hiding { opacity: 0; }
+.palette-link-toast button {
+    flex: none;
+    border: none;
+    background: none;
+    color: var(--text-sub);
+    font-size: 0.9rem;
+    cursor: pointer;
+}

@@ -1,6 +1,7 @@
 // js/features/06-palettes/logic.js
 import { eventBus } from '../../core/EventBus.js';
-import { state, t } from '../../core/state.js'; // 🌟 번역 함수 수입!
+import { state, t, supportsCustomColors } from '../../core/state.js'; // 🌟 번역 함수 수입!
+import { parsePaletteLink, initPaletteMessaging, hexToRgb } from '../../core/palette-link.js';
 import { PaletteSelectorUI } from './ui.js';
 import { geopixelsColors, wplaceFreeColors, wplacePaidColors, uplaceColors, bplaceColors, threeplaceColors, noaplaceExtColors } from '../../data/palettes.js';
 import { DuplicateCheckModal } from './duplicate-check-ui.js';
@@ -9,6 +10,8 @@ import { DuplicateCheckModal } from './duplicate-check-ui.js';
 const PALETTE_MODE_STORAGE_KEY = 'noadot-palette-mode';
 const VALID_PALETTE_MODES = ['geopixels', 'wplace', 'uplace', 'bplace', '3place', 'noaplace'];
 const LOW_USAGE_STORAGE_KEY = 'noadot-low-usage-threshold';
+const MERGE_CHECKBOX_IDS = ['useWplaceInGeopixels', 'useUplaceInGeopixels', 'useBplaceInGeopixels', 'useThreeplaceInGeopixels', 'useNoaplaceInGeopixels'];
+const MODE_LABELS = { geopixels: 'GeoPixels', wplace: 'Wplace', uplace: 'Youplace', bplace: 'Bplace', '3place': '3Place', noaplace: 'NoaPlace' };
 
 export class PaletteSelectorFeature {
     constructor() {
@@ -30,6 +33,84 @@ export class PaletteSelectorFeature {
         const savedMode = localStorage.getItem(PALETTE_MODE_STORAGE_KEY);
         this.setMode(VALID_PALETTE_MODES.includes(savedMode) ? savedMode : 'geopixels');
         this.updatePlaceholders(); // 🌟 초기 placeholder 번역 세팅
+
+        // 🌟 다른 사이트에서 "계정 색 목록"을 담은 링크로 열었으면 그 팔레트를 바로 적용 (core/palette-link.js)
+        this.applyPaletteLinkFromUrl();
+        window.addEventListener('hashchange', () => this.applyPaletteLinkFromUrl());
+        // 색이 많아 링크가 너무 길면, 열어준 페이지가 JSON 메시지로 보낼 수도 있다
+        initPaletteMessaging((payload, origin) => {
+            const result = this.applyPaletteLink(payload);
+            if (result) this.showLinkNotice({ ...result, from: origin });
+            return result;
+        });
+    }
+
+    applyPaletteLinkFromUrl() {
+        const link = parsePaletteLink();
+        if (!link) return null;
+        const result = this.applyPaletteLink(link);
+        if (result) this.showLinkNotice(result);
+        return result;
+    }
+
+    // 링크의 팔레트 적용: 모드 전환 → (exact면) 합치기 해제 → 기본 팔레트에 없는 색은 추가 색으로,
+    // 목록에 없는 기본 색은 비활성화. 원래 있던 추가 색/비활성 목록은 링크 내용으로 갈아끼운다.
+    applyPaletteLink(link) {
+        if (link.mode) {
+            if (link.match === 'exact') {
+                MERGE_CHECKBOX_IDS.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el && el.checked) {
+                        el.checked = false;
+                        el.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                });
+            }
+            const select = document.getElementById('paletteModeSelect');
+            if (select) select.value = link.mode;
+            if (state.currentMode !== link.mode) this.setMode(link.mode);
+        }
+        const mode = state.currentMode;
+        if (!link.hexes.length) return { mode, total: 0, added: 0, disabled: 0, skipped: 0 };
+
+        const base = this.getBasePaletteHexes();
+        const listed = new Set(link.hexes);
+        const outside = link.hexes.filter(h => !base.has(h));
+        const extra = supportsCustomColors(mode) ? outside : [];
+        const now = Date.now();
+        state.addedColors = extra.map((hex, i) => ({ id: now + i, rgb: hexToRgb(hex), count: 0 }));
+
+        // 기본 팔레트 색이 하나도 없는 목록(= 추가 색만 보낸 경우)이면 기본 색은 건드리지 않는다
+        const touchesBase = link.hexes.length > outside.length;
+        state.disabledHexes = link.match === 'exact' && touchesBase ? [...base].filter(h => !listed.has(h)) : [];
+
+        eventBus.emit('PALETTE_STATE_REPLACED');
+        return { mode, total: link.hexes.length, added: extra.length, disabled: state.disabledHexes.length, skipped: outside.length - extra.length };
+    }
+
+    showLinkNotice(r) {
+        document.querySelector('.palette-link-toast')?.remove();
+        const toast = document.createElement('div');
+        toast.className = 'palette-link-toast';
+        toast.setAttribute('role', 'status');
+        let text = t('msg_palette_link_applied', { site: MODE_LABELS[r.mode] || r.mode });
+        if (r.total) text += t('msg_palette_link_counts', { total: r.total, added: r.added, disabled: r.disabled });
+        if (r.skipped) text += t('msg_palette_link_skipped', { count: r.skipped });
+        if (r.from) {
+            let host = r.from;
+            try { host = new URL(r.from).host || r.from; } catch { /* origin이 'null'인 경우 등 */ }
+            text += t('msg_palette_link_from', { host });
+        }
+        toast.textContent = text;
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.textContent = '✕';
+        close.setAttribute('aria-label', t('btn_close_generic'));
+        close.addEventListener('click', () => toast.remove());
+        toast.appendChild(close);
+        document.body.appendChild(toast);
+        setTimeout(() => toast.classList.add('is-hiding'), 8000);
+        setTimeout(() => toast.remove(), 8600);
     }
 
     // 🌟 동적으로 placeholder 글자 번역하기
